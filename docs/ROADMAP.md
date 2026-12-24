@@ -10,14 +10,12 @@ Nothing here is committed work; it is the recommended sequence.
 - Daily progress entry sheet with draft → submit → review → return workflow.
 - Automatic progress calculations (opening balance, weekly, indicative).
 - Weekly report matrix + Excel export.
-- Role-based access (7 roles, divisional scoping), audit history.
+- Employee sessions, nine scoped roles, account lifecycle, password changes, role inspection, assignment history and audit history.
 - Seeded synthetic data, tests, documentation, demo guide.
 
 ## P1 — Hardening for pilot use (2–4 weeks)
 
-1. **Authentication:** replace demo tokens with a proper login policy —
-   password rules, lockout, session expiry; disable `DEMO_MODE` and
-   `DEMO_ROLE_SWITCHING` in any deployed environment.
+1. **Authentication:** formal review, enterprise identity, MFA, account recovery and shared login throttling. Confirm delegation policy, design a permission editor with impact previews and extend transfer history and temporary delegation controls.
 2. **Official DPR workbook import:** obtain `DPR 22.11.2025.xlsx` (or its
    successor), map columns into `ReportTemplate`/`ReportField`, and build an
    import + validation path so historical progress lands without retyping.

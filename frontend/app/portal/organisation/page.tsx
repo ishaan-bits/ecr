@@ -1,4 +1,5 @@
 "use client";
+import { useAuth } from "@/lib/auth";
 
 import * as React from "react";
 import Link from "next/link";
@@ -67,6 +68,7 @@ function TreeNode({
   const [open, setOpen] = React.useState(defaultOpen);
   const hasChildren = node.children.length > 0;
   const isDivision = node.unit_type === "division";
+  const {can} = useAuth();
   const isHeadquarters = node.unit_type === "headquarters";
 
   return (
@@ -104,7 +106,7 @@ function TreeNode({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[13.5px] font-semibold text-foreground">{node.name}</span>
             <span className="text-[11.5px] text-muted-foreground">{node.unit_type_label}</span>
-            {isDivision ? (
+            {isDivision && can("dashboard.view_division") ? (
               <Link
                 href={`/portal/divisions/${node.id}`}
                 className="inline-flex items-center gap-1 text-[11.5px] font-medium text-primary hover:underline"
@@ -112,7 +114,7 @@ function TreeNode({
                 View division dashboard <ArrowRight className="size-3" />
               </Link>
             ) : null}
-            {isHeadquarters ? (
+            {isHeadquarters && can("dashboard.view_zone") ? (
               <Link
                 href="/portal/dashboard"
                 className="inline-flex items-center gap-1 text-[11.5px] font-medium text-primary hover:underline"

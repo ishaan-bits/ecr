@@ -16,7 +16,7 @@ export function PageHeader({
 }) {
   return (
     <div className={cn("mb-4", className)}>
-      {breadcrumbs ? <div className="mb-1.5">{breadcrumbs}</div> : null}
+      {breadcrumbs ? <div className="mb-1.5 sm:hidden">{breadcrumbs}</div> : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[19px] font-semibold leading-7 text-foreground">{title}</h1>

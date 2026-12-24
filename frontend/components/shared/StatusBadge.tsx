@@ -33,7 +33,10 @@ const STATUS_TONES: Record<string, { tone: Tone; label: string }> = {
   // reports
   draft: { tone: "neutral", label: "Draft" },
   submitted: { tone: "info", label: "Submitted" },
-  reviewed: { tone: "success", label: "Reviewed" },
+  reviewed: { tone: "success", label: "Verified" },
+  approved: { tone: "success", label: "Approved" },
+  active: { tone: "success", label: "Active" },
+  inactive: { tone: "muted", label: "Inactive" },
   returned: { tone: "warning", label: "Returned" },
   // priorities
   low: { tone: "muted", label: "Low" },

@@ -1,4 +1,5 @@
 "use client";
+import { useAuth } from "@/lib/auth";
 
 import * as React from "react";
 import Link from "next/link";
@@ -96,6 +97,7 @@ export default function DivisionDetailPage() {
         }
       />
 
+      <ReviewLinks division={division.id} />
       <Toolbar>
         <div className="flex flex-col gap-1">
           <label htmlFor="div-category" className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
@@ -353,4 +355,13 @@ export default function DivisionDetailPage() {
       </Panel>
     </div>
   );
+}
+
+function ReviewLinks({division}: {division:number}) {
+  const {can} = useAuth();
+  return <div className="mb-3 flex flex-wrap gap-4 text-[13px] font-medium text-primary">
+    {can("dpr.verify") && <Link href={`/portal/reports/daily?division=${division}&status=submitted`}>Awaiting verification →</Link>}
+    {can("dpr.approve") && <Link href={`/portal/reports/daily?division=${division}&status=reviewed`}>Awaiting approval →</Link>}
+    {can("weekly.view") && <Link href={`/portal/reports/weekly?division=${division}`}>Weekly progress →</Link>}
+  </div>;
 }

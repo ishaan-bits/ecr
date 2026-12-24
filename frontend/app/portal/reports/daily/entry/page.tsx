@@ -1,4 +1,5 @@
 "use client";
+import { useAuth } from "@/lib/auth";
 
 import * as React from "react";
 import Link from "next/link";
@@ -95,9 +96,10 @@ function rowMath(row: EditableRow) {
 
 function EntryPicker() {
   const router = useRouter();
+  const { session } = useAuth();
   const { data: divisionsData } = useDivisions();
   const [project, setProject] = React.useState("");
-  const [division, setDivision] = React.useState("");
+  const [division, setDivision] = React.useState(String(session?.workspace?.division_id ?? ""));
   const [date, setDate] = React.useState(todayIso());
 
   const { data: projects } = useQuery({
@@ -175,6 +177,8 @@ function EntryPicker() {
 /* -------------------------------------------------------------------------- */
 
 function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
+  const { session, can } = useAuth();
+  const [remark, setRemark] = React.useState("");
   const queryClient = useQueryClient();
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -211,10 +215,11 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
     });
     setDirty(false);
     setFormError(null);
-    setNotice(null);
   }, [data]);
 
-  const editable = reportStatus === null || reportStatus === "draft" || reportStatus === "returned";
+  const own = data?.report?.submitted_by === session?.user?.username;
+  const editable = !data?.report ? can("dpr.create") : own && can("dpr.edit_own_draft") && (reportStatus === "draft" || reportStatus === "returned");
+  const canReturn = !own && can("dpr.return") && (reportStatus === "submitted" || reportStatus === "reviewed");
 
   const updateRow = (activityId: number, patch: Partial<EditableRow>) => {
     setRows((current) =>
@@ -254,7 +259,6 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
         ? await api.patch<DailyReportPayload>(`/reports/daily/${reportId}/`, {
             entries: body.entries,
             reporting_date: date,
-            status: "draft",
             railway_site_supervisor: body.railway_site_supervisor,
             agency_site_supervisor: body.agency_site_supervisor,
             general_remarks: body.general_remarks,
@@ -264,6 +268,7 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
         : await api.post<DailyReportPayload>("/reports/daily/", body);
 
       const savedId = saved.report?.id ?? null;
+      setReportId(savedId);
       if (options.nextStatus === "submit" && savedId) {
         return await api.post<DailyReportPayload>(`/reports/daily/${savedId}/submit/`);
       }
@@ -281,8 +286,7 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
           ? "Daily progress report submitted for review."
           : "Draft saved.",
       );
-      void queryClient.invalidateQueries({ queryKey: ["daily-reports"] });
-      void queryClient.invalidateQueries({ queryKey: ["hq-dashboard"] });
+      void queryClient.invalidateQueries();
     },
     onError: (err) => {
       if (err instanceof ApiError) {
@@ -299,20 +303,20 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
   });
 
   const transitionMutation = useMutation({
-    mutationFn: (target: "review" | "return" | "reopen") =>
-      api.post<DailyReportPayload>(`/reports/daily/${reportId}/${target}/`),
+    mutationFn: (target: "review" | "return" | "approve") =>
+      api.post<DailyReportPayload>(`/reports/daily/${reportId}/${target}/`, {remark}),
     onSuccess: (payload) => {
       setReportStatus(payload.report?.status ?? null);
       setRows(payloadToRows(payload));
       setFormError(null);
       setNotice(
         payload.report?.status === "reviewed"
-          ? "Report marked as reviewed."
+          ? "Report verified."
           : payload.report?.status === "returned"
             ? "Report returned for correction."
-            : "Report reopened as draft.",
+            : "Report approved.",
       );
-      void queryClient.invalidateQueries({ queryKey: ["daily-reports"] });
+      void queryClient.invalidateQueries();
     },
     onError: (err) => setFormError(err instanceof ApiError ? err.detail : "Transition failed."),
   });
@@ -391,7 +395,7 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                 >
                   <Save className="size-3.5" /> Save draft
                 </Button>
-                <Button
+                {can("dpr.submit") && <Button
                   type="button"
                   className="h-8"
                   disabled={busy}
@@ -402,32 +406,31 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                   }}
                 >
                   <CheckCircle2 className="size-3.5" /> Save and submit
-                </Button>
+                </Button>}
               </>
             ) : null}
-            {reportStatus === "submitted" ? (
-              <>
+            {reportStatus === "submitted" && !own && can("dpr.verify") && (
                 <Button type="button" className="h-8" disabled={busy} onClick={() => transitionMutation.mutate("review")}>
-                  Mark reviewed
+                  Verify progress
                 </Button>
-                <Button type="button" variant="outline" className="h-8" disabled={busy} onClick={() => transitionMutation.mutate("return")}>
-                  Return for correction
-                </Button>
-              </>
-            ) : null}
-            {reportStatus === "reviewed" ? (
-              <Button type="button" variant="outline" className="h-8" disabled={busy} onClick={() => transitionMutation.mutate("reopen")}>
-                Reopen as draft
+            )}
+            {reportStatus === "reviewed" && !own && can("dpr.approve") ? (
+              <Button type="button" className="h-8" disabled={busy} onClick={() => transitionMutation.mutate("approve")}>
+                Approve report
               </Button>
             ) : null}
           </div>
         </div>
 
+        {canReturn && <div className="mt-3 flex gap-2">
+          <TextInput aria-label="Reviewer remark" placeholder="Reason for correction" value={remark} maxLength={400} onChange={e => setRemark(e.target.value)} />
+          <Button type="button" variant="outline" disabled={busy || !remark.trim()} onClick={() => transitionMutation.mutate("return")}>Return for correction</Button>
+        </div>}
+        {data.report?.reviewer_remark && <p className="mt-2 text-sm text-amber-900">Reviewer remark: {data.report.reviewer_remark}</p>}
         {!editable && reportStatus ? (
           <p className="mt-3 rounded-[3px] border border-[#d9e2ec] bg-[#f2f6fa] px-3 py-2 text-[12.5px] text-[#33506b]">
             This report is <span className="font-medium">{reportStatus}</span> and read-only.
             {reportStatus === "submitted" ? " A reviewer can mark it reviewed or return it for correction." : ""}
-            {reportStatus === "reviewed" ? " Reopen it as a draft to make changes." : ""}
           </p>
         ) : null}
 
@@ -705,7 +708,8 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
 
 function EntryPageInner() {
   const searchParams = useSearchParams();
-  const project = searchParams.get("project");
+  const { session } = useAuth();
+  const project = searchParams.get("project") ?? String(session?.workspace?.project_id ?? "");
   const date = searchParams.get("date") || todayIso();
 
   return (
@@ -723,7 +727,15 @@ function EntryPageInner() {
         title="Record Daily Progress"
         subtitle="Spreadsheet-style entry sheet with live cumulative, remaining and completion calculations"
       />
-      {project ? <EntrySheet projectId={project} date={date} /> : <EntryPicker />}
+      {project ? <>
+        <div className="mb-3 flex items-center gap-2 text-sm">
+          <label htmlFor="sheet-date">Reporting date</label>
+          <TextInput type="date" className="max-w-44" value={date} id="sheet-date" max={todayIso()} onChange={e => {
+            if (e.target.value) window.location.assign(`/portal/reports/daily/entry?project=${encodeURIComponent(project)}&date=${e.target.value}`);
+          }} />
+        </div>
+        <EntrySheet key={`${project}-${date}`} projectId={project} date={date} />
+      </> : <EntryPicker />}
     </div>
   );
 }

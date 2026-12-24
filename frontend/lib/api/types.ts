@@ -16,6 +16,12 @@ export interface SettingsOptions {
 }
 
 export interface EmployeeProfile {
+  email?: string;
+  unit?: number;
+  section?: number | null;
+  section_name?: string | null;
+  division?: { name: string } | null;
+  project_assignments?: {project_id: number; project__project_code: string; responsibility: string}[];
   id: number;
   display_name: string;
   employee_code: string;
@@ -34,14 +40,49 @@ export interface EmployeeProfile {
   is_active?: boolean;
 }
 
+export interface SessionAssignment {
+  id: number;
+  role: { code: string; name: string };
+  role_code: string;
+  role_label: string;
+  scope_type: string;
+  scope_label: string;
+  unit: { id: number; name: string; code: string; unit_type: string } | null;
+  project: { id: number; project_code: string; project_name: string } | null;
+  start_date: string | null;
+  end_date: string | null;
+  is_primary: boolean;
+  is_active: boolean;
+  is_current: boolean;
+}
+
+export interface SessionWorkspace {
+  type: string;
+  label: string;
+  division_id?: number;
+  division_name?: string;
+  division_code?: string;
+  project_id?: number;
+  project_code?: string;
+  project_name?: string;
+}
+
 export interface SessionInfo {
   authenticated: boolean;
   role: string | null;
   role_label: string;
   user: EmployeeProfile | null;
+  assignments: SessionAssignment[];
+  active_assignment_id?: number | null;
+  permissions: string[];
+  permission_catalog?: { code: string; label: string }[] | null;
+  workspace: SessionWorkspace | null;
+  default_destination: string | null;
+  must_change_password: boolean;
+  session_expires_at?: string | null;
   demo_mode: boolean;
-  demo_role_switching: boolean;
-  roles: Option[];
+  demo_role_switching?: boolean;
+  roles?: Option[];
 }
 
 export interface OrganisationUnit {
@@ -303,6 +344,7 @@ export interface DailyReportRow {
 }
 
 export interface DailyReportHeader {
+  reviewer_remark?: string;
   id: number;
   project: number;
   project_code: string;
@@ -351,6 +393,8 @@ export interface DailyReportPayload {
 }
 
 export interface DailyReportListItem {
+  reviewer_remark?: string;
+  constraints?: string;
   id: number;
   project: number;
   project_code: string;

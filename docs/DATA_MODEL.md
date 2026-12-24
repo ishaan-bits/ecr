@@ -14,7 +14,7 @@ OrganisationUnit ─┬─ parent (self) ─── zone → HQ → 5 divisions �
 
 EmployeeProfile ─┬─ user (OneToOne, nullable)
                  ├─ designation, admin/functional managers (self)
-                 └─ role + unit  →  access scope
+                 └─ UserRoleAssignment → ApplicationRole → RolePermission
 
 Contractor ──────── projects, daily reports
 
@@ -50,27 +50,17 @@ Samastipur, DDU) plus HQ project unit.
 | --- | --- |
 | `user` | OneToOne → `auth.User`, nullable (directory rows without login) |
 | `display_name`, `employee_code` | |
-| `role` | one of the seven application roles (see below) |
-| `designation`, `unit` | FK, nullable; `unit` drives scope for divisional roles |
+| `role` | legacy display field, never an access grant |
+| `designation`, `unit`, `section` | posting metadata, separate from authority |
+| `email`, `phone`, `must_change_password` | contact and first-sign-in state; nonblank employee codes must be unique |
 | `admin_manager`, `functional_manager` | self FKs (reporting lines) |
 | `is_active` | inactive profiles cannot authenticate |
 
 ### accounts (Django `auth.User` + profile)
-- Roles live on `EmployeeProfile`, not on `User`.
-- Token auth: `rest_framework.authtoken`.
-- `role_of(request)` resolves the effective role (anonymous → viewer when
-  `DEMO_MODE`); `scope_of(request)` returns the restricting division id for
-  non-HQ roles.
-
-| Role | Scope | Write |
-| --- | --- | --- |
-| `system_admin` | zone | yes (+ administration) |
-| `hq_executive` | zone | no (review/oversight) |
-| `hq_officer` | zone | yes |
-| `divisional_officer` | own division | yes |
-| `project_officer` | own division | yes |
-| `field_engineer` | own division | yes |
-| `viewer` | zone (read-only) | no |
+- `ApplicationRole` stores enabled software roles. `RolePermission` links a unique permission code to a role.
+- `UserRoleAssignment` joins profile, role and jurisdiction (unit or project when required), dates, primary/active state and assigning user. Closed assignments remain available for history. The current selection lives in the server session.
+- `ProjectAssignment` maintains a dated employee/project responsibility, unique per pair. Role grants retain historical access changes. See [Access control](ACCESS_CONTROL.md).
+- Migration order: `organisation.0002`, `accounts.0001`–`0004` and `reporting.0002`. Existing projects, activities, reports and entries are retained. Old synthetic shared-login fixtures are retired.
 
 ### contractors.Contractor
 `agency_name`, `agency_code`, `contact_person`, `contact_info`,
@@ -117,11 +107,12 @@ Quantities are only ever aggregated **within** a unit.
 | `railway_site_supervisor`, `agency_site_supervisor` | defaults from project |
 | `contractor` | FK, nullable |
 | `general_remarks`, `constraints` | free text |
-| `status` | `draft` \| `submitted` \| `reviewed` \| `returned` |
+| `status` | `draft` \| `submitted` \| `reviewed` (verified) \| `returned` \| `approved` |
+| `reviewer_remark` | most recent correction reason; transitions recorded in audit history |
 | `submitted_at` | set on submit |
 | `is_editable` | true only for `draft` and `returned` |
 
-Only `submitted` and `reviewed` reports contribute to progress figures.
+Only `submitted`, `reviewed` and `approved` reports contribute to progress figures.
 
 ### reporting.DailyProgressEntry
 | Field | Notes |
@@ -139,8 +130,7 @@ JSON). Phase 1 uses a single daily/weekly physical-progress template; new
 formats can be registered without touching the progress records.
 
 ### projects.AuditEntry
-`actor` (nullable user), `action` (`created`/`updated`/`submitted`/…),
-`object_type`, `object_id`, `project` (nullable), `summary`, `timestamp`.
+`actor` (display snapshot), `action`, `entity_type`, `entity_id`, `project` (nullable), `summary`, `created_at`.
 Written by `log_audit` for every create/update/transition; rendered by the
 Activity History screen and `/monitoring/history/`.
 

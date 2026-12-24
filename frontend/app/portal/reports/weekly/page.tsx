@@ -1,4 +1,5 @@
 "use client";
+import { useAuth } from "@/lib/auth";
 
 import * as React from "react";
 import Link from "next/link";
@@ -33,9 +34,10 @@ function addDays(iso: string, days: number): string {
 }
 
 function WeeklyPageInner() {
+  const { can, session } = useAuth();
   const searchParams = useSearchParams();
-  const [projectId, setProjectId] = React.useState(searchParams.get("project") ?? "");
-  const [division, setDivision] = React.useState(searchParams.get("division") ?? "");
+  const [projectId, setProjectId] = React.useState(searchParams.get("project") ?? String(session?.workspace?.project_id ?? ""));
+  const [division, setDivision] = React.useState(searchParams.get("division") ?? String(session?.workspace?.division_id ?? ""));
   const [start, setStart] = React.useState(searchParams.get("start") ?? defaultWeekStart());
   const [end, setEnd] = React.useState(searchParams.get("end") ?? addDays(defaultWeekStart(), 6));
   const [exportError, setExportError] = React.useState<string | null>(null);
@@ -118,7 +120,7 @@ function WeeklyPageInner() {
             >
               <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
             </button>
-            <Button type="button" className="h-8" disabled={!projectId || exporting} onClick={() => void exportReport()}>
+            {can("weekly.export") && <Button type="button" className="h-8" disabled={!projectId || exporting} onClick={() => void exportReport()}>
               {exporting ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Download className="size-3.5 animate-pulse" /> Preparing…
@@ -128,7 +130,7 @@ function WeeklyPageInner() {
                   <FileSpreadsheet className="size-3.5" /> Export Excel
                 </span>
               )}
-            </Button>
+            </Button>}
           </>
         }
       />

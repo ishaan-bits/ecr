@@ -1,4 +1,5 @@
 "use client";
+import { useAuth } from "@/lib/auth";
 
 import * as React from "react";
 import Link from "next/link";
@@ -316,6 +317,7 @@ function ActivityDialog({
 /* -------------------------------------------------------------------------- */
 
 export default function ProjectDetailPage() {
+  const { can } = useAuth();
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -416,7 +418,7 @@ export default function ProjectDetailPage() {
             >
               <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
             </button>
-            <button
+            {can("projects.edit") && <button
               type="button"
               onClick={() => {
                 setEditError(null);
@@ -426,15 +428,15 @@ export default function ProjectDetailPage() {
             >
               <Pencil className="size-3.5" />
               Edit Project
-            </button>
-            <button
+            </button>}
+            {can("dpr.create") && <button
               type="button"
               onClick={() => router.push(`/portal/reports/daily/entry?project=${project.id}`)}
               className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground hover:bg-primary/90"
             >
               <ClipboardList className="size-3.5" />
               Record Daily Progress
-            </button>
+            </button>}
           </>
         }
       />
@@ -488,9 +490,9 @@ export default function ProjectDetailPage() {
         <TabsList className="mb-3">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="activities">Activities</TabsTrigger>
-          <TabsTrigger value="daily">Daily Progress</TabsTrigger>
-          <TabsTrigger value="weekly">Weekly Reports</TabsTrigger>
-          <TabsTrigger value="history">Activity History</TabsTrigger>
+          {can("dpr.view") && <TabsTrigger value="daily">Daily Progress</TabsTrigger>}
+          {can("weekly.view") && <TabsTrigger value="weekly">Weekly Reports</TabsTrigger>}
+          {can("audit.view") && <TabsTrigger value="history">Activity History</TabsTrigger>}
         </TabsList>
 
         {/* ------------------------------ Overview ------------------------------ */}
@@ -508,7 +510,7 @@ export default function ProjectDetailPage() {
                         <EmptyState
                           title="No activities yet"
                           description="Add measurable work activities to begin tracking physical progress."
-                          action={
+                          action={can("activities.create") &&
                             <Button
                               type="button"
                               onClick={() => setActivityDialog({ open: true, activity: null })}
@@ -561,9 +563,9 @@ export default function ProjectDetailPage() {
                   <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
                     <dt className="text-muted-foreground">Division</dt>
                     <dd className="text-right font-medium">
-                      <Link href={`/portal/divisions/${project.division}`} className="text-primary hover:underline">
+                      {can("dashboard.view_division") && project.division_code !== "ECR-HQ" ? <Link href={`/portal/divisions/${project.division}`} className="text-primary hover:underline">
                         {project.division_name}
-                      </Link>
+                      </Link> : project.division_name}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
@@ -608,7 +610,7 @@ export default function ProjectDetailPage() {
                 ) : null}
               </Panel>
 
-              <Panel title="Manpower reported" description="Activity-level deployments">
+              {can("manpower.view") && <Panel title="Manpower reported" description="Activity-level deployments">
                 <p className="text-[21px] font-semibold num">
                   {formatNumber(data.manpower.total_activity_deployments)}
                 </p>
@@ -616,7 +618,7 @@ export default function ProjectDetailPage() {
                   over {data.manpower.days_covered} reporting days
                 </p>
                 <p className="mt-2 text-[11px] leading-4 text-muted-foreground">{data.manpower.note}</p>
-              </Panel>
+              </Panel>}
             </div>
           </div>
 
@@ -703,7 +705,7 @@ export default function ProjectDetailPage() {
           <Panel
             title="Project activities"
             description="Measured work items with units, scope and opening balances"
-            actions={
+            actions={can("activities.create") &&
               <Button type="button" onClick={() => setActivityDialog({ open: true, activity: null })}>
                 <Plus className="size-3.5" />
                 Add Activity
@@ -763,13 +765,13 @@ export default function ProjectDetailPage() {
                         <StatusBadge status={activity.status} />
                       </TextCell>
                       <td className="px-3 py-2.5 pr-4 text-right">
-                        <button
+                        {can("activities.edit") && <button
                           type="button"
                           onClick={() => setActivityDialog({ open: true, activity })}
                           className="inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline"
                         >
                           <Pencil className="size-3" /> Edit
-                        </button>
+                        </button>}
                       </td>
                     </tr>
                   ))
@@ -784,7 +786,7 @@ export default function ProjectDetailPage() {
           <Panel
             title="Daily progress reports"
             description="One report per project per reporting date"
-            actions={
+            actions={can("dpr.create") &&
               <Button
                 type="button"
                 onClick={() => router.push(`/portal/reports/daily/entry?project=${project.id}`)}
@@ -803,7 +805,7 @@ export default function ProjectDetailPage() {
                       <EmptyState
                         title="No daily reports for this project"
                         description="Use Record Daily Progress to create the first entry sheet."
-                        action={
+                        action={can("dpr.create") &&
                           <Button
                             type="button"
                             onClick={() => router.push(`/portal/reports/daily/entry?project=${project.id}`)}

@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ClipboardList } from "lucide-react";
 import { api } from "@/lib/api/client";
@@ -16,10 +17,16 @@ import { DataTable, TableShell, TextCell, NumericCell } from "@/components/share
 import { StatusBadge } from "@/components/shared/StatusBadge";
 
 export default function DailyReportsPage() {
+  return <React.Suspense><ReportList /></React.Suspense>;
+}
+
+function ReportList() {
+  const { can, session } = useAuth();
+  const filters = useSearchParams();
   const router = useRouter();
   const [search, setSearch] = React.useState("");
-  const [division, setDivision] = React.useState("");
-  const [status, setStatus] = React.useState("");
+  const [division, setDivision] = React.useState(filters.get("division") ?? String(session?.workspace?.division_id ?? ""));
+  const [status, setStatus] = React.useState(filters.get("status") ?? "");
   const [dateFrom, setDateFrom] = React.useState("");
   const [dateTo, setDateTo] = React.useState("");
 
@@ -71,14 +78,14 @@ export default function DailyReportsPage() {
             >
               Refresh
             </button>
-            <button
+            {can("dpr.create") && <button
               type="button"
               onClick={() => router.push("/portal/reports/daily/entry")}
               className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground hover:bg-primary/90"
             >
               <ClipboardList className="size-4" />
               Record Daily Progress
-            </button>
+            </button>}
           </>
         }
       />
@@ -179,7 +186,7 @@ export default function DailyReportsPage() {
                         ? "Adjust or clear the filters to see more reports."
                         : "Open the entry sheet to record the first daily progress report."
                     }
-                    action={
+                    action={can("dpr.create") &&
                       <button
                         type="button"
                         onClick={() => router.push("/portal/reports/daily/entry")}

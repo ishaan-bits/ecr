@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Building2,
   CalendarRange,
+  ChevronDown,
   ClipboardList,
   Clock,
   FolderKanban,
@@ -16,20 +17,29 @@ import {
   Network,
   HardHat,
   Settings,
-  ShieldCheck,
   UserCog,
+  UserRound,
   Users,
   X,
   Activity as ActivityIcon,
+  LayoutGrid,
 } from "lucide-react";
 import { cn } from "cn";
 import { useAuth } from "@/lib/auth";
-import { DEMO_ACCOUNTS } from "@/lib/demo-accounts";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface NavItem {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  /** Permission codes: visible when the session grants ANY of them. */
+  anyOf?: string[];
 }
 
 interface NavSection {
@@ -41,46 +51,68 @@ const NAV: NavSection[] = [
   {
     section: "Overview",
     items: [
-      { href: "/portal/dashboard", label: "Headquarters Dashboard", icon: LayoutDashboard },
-      { href: "/portal/divisions", label: "Divisions", icon: Building2 },
-      { href: "/portal/organisation", label: "Organisational Structure", icon: Network },
+      { href: "/portal/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/portal/my-workspace", label: "My Workspace", icon: LayoutGrid, anyOf: ["dpr.view", "projects.view"] },
+      {
+        href: "/portal/headquarters",
+        label: "Headquarters Overview",
+        icon: Building2,
+        anyOf: ["dashboard.view_zone"],
+      },
+      {
+        href: "/portal/divisions",
+        label: "Divisions",
+        icon: Building2,
+        anyOf: ["dashboard.view_division"],
+      },
+      {
+        href: "/portal/organisation",
+        label: "Organisational Structure",
+        icon: Network,
+        anyOf: ["organisation.view"],
+      },
     ],
   },
   {
     section: "Projects",
     items: [
-      { href: "/portal/projects", label: "All Projects", icon: FolderKanban },
-      { href: "/portal/activities", label: "Project Activities", icon: ActivityIcon },
-      { href: "/portal/contractors", label: "Contractors and Agencies", icon: HardHat },
+      { href: "/portal/projects", label: "My Projects", icon: FolderKanban, anyOf: ["projects.view"] },
+      { href: "/portal/activities", label: "Project Activities", icon: ActivityIcon, anyOf: ["activities.view"] },
+      { href: "/portal/contractors", label: "Contractors and Agencies", icon: HardHat, anyOf: ["contractors.view"] },
     ],
   },
   {
     section: "Reporting",
     items: [
-      { href: "/portal/reports/daily", label: "Daily Progress Reports", icon: ClipboardList },
-      { href: "/portal/reports/weekly", label: "Weekly Progress Reports", icon: CalendarRange },
+      { href: "/portal/reports/daily/entry", label: "Record Daily Progress", icon: ClipboardList, anyOf: ["dpr.create"] },
+      { href: "/portal/reports/daily", label: "Daily Progress Reports", icon: ClipboardList, anyOf: ["dpr.view"] },
+      { href: "/portal/reports/weekly", label: "Weekly Progress Reports", icon: CalendarRange, anyOf: ["weekly.view"] },
     ],
   },
   {
     section: "Monitoring",
     items: [
-      { href: "/portal/monitoring/deadlines", label: "Deadlines and Delays", icon: Clock },
-      { href: "/portal/monitoring/manpower", label: "Manpower", icon: Users },
-      { href: "/portal/monitoring/history", label: "Activity History", icon: History },
+      { href: "/portal/monitoring/deadlines", label: "Deadlines and Delays", icon: Clock, anyOf: ["projects.view"] },
+      { href: "/portal/monitoring/manpower", label: "Manpower", icon: Users, anyOf: ["manpower.view"] },
+      { href: "/portal/monitoring/history", label: "Audit History", icon: History, anyOf: ["audit.view"] },
     ],
   },
   {
     section: "Administration",
     items: [
-      { href: "/portal/admin/users", label: "Users and Roles", icon: UserCog },
-      { href: "/portal/admin/settings", label: "Settings", icon: Settings },
+      { href: "/portal/admin/users", label: "Employee Accounts", icon: UserCog, anyOf: ["users.view"] },
+      { href: "/portal/admin/roles", label: "Roles and Permissions", icon: Users, anyOf: ["roles.view"] },
+      { href: "/portal/admin/settings", label: "Settings", icon: Settings, anyOf: ["settings.manage"] },
     ],
   },
 ];
 
 const CRUMBS: { match: RegExp; label: string; parent?: { href: string; label: string } }[] = [
-  { match: /^\/portal\/dashboard$/, label: "Headquarters Dashboard" },
+  { match: /^\/portal\/dashboard$/, label: "Dashboard" },
+  { match: /^\/portal\/my-workspace$/, label: "My Workspace" },
+  { match: /^\/portal\/headquarters$/, label: "Headquarters Overview" },
   { match: /^\/portal\/divisions$/, label: "Divisions" },
+  { match: /^\/portal\/divisions\/\d+\/dashboard$/, label: "Division Dashboard", parent: { href: "/portal/divisions", label: "Divisions" } },
   { match: /^\/portal\/divisions\/\d+/, label: "Division", parent: { href: "/portal/divisions", label: "Divisions" } },
   { match: /^\/portal\/organisation$/, label: "Organisational Structure" },
   { match: /^\/portal\/projects$/, label: "All Projects" },
@@ -93,15 +125,32 @@ const CRUMBS: { match: RegExp; label: string; parent?: { href: string; label: st
   { match: /^\/portal\/monitoring\/deadlines$/, label: "Deadlines and Delays" },
   { match: /^\/portal\/monitoring\/manpower$/, label: "Manpower" },
   { match: /^\/portal\/monitoring\/history$/, label: "Activity History" },
-  { match: /^\/portal\/admin\/users$/, label: "Users and Roles" },
+  { match: /^\/portal\/admin\/users$/, label: "Employee Accounts" },
+  { match: /^\/portal\/admin\/roles$/, label: "Roles and Permissions" },
   { match: /^\/portal\/admin\/settings$/, label: "Settings" },
+  { match: /^\/portal\/administration$/, label: "Administration" },
+  { match: /^\/portal\/profile\/change-password$/, label: "Change Password", parent: { href: "/portal/profile", label: "My Profile" } },
+  { match: /^\/portal\/profile$/, label: "My Profile" },
 ];
+
+function useVisibleNav(): NavSection[] {
+  const { canAny } = useAuth();
+  return React.useMemo(
+    () =>
+      NAV.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => !item.anyOf || canAny(item.anyOf)),
+      })).filter((group) => group.items.length > 0),
+    [canAny],
+  );
+}
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const sections = useVisibleNav();
   return (
     <nav className="flex-1 overflow-y-auto px-2.5 py-3" aria-label="Main navigation">
-      {NAV.map((group) => (
+      {sections.map((group) => (
         <div key={group.section} className="mb-4">
           <div className="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#7d92a6]">
             {group.section}
@@ -110,7 +159,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             {group.items.map((item) => {
               const active =
                 pathname === item.href ||
-                (item.href !== "/portal/dashboard" && pathname.startsWith(`${item.href}/`));
+                (item.href !== "/portal/reports/daily" && pathname.startsWith(`${item.href}/`));
               const Icon = item.icon;
               return (
                 <li key={item.href}>
@@ -154,51 +203,60 @@ function BrandMark() {
   );
 }
 
-function DemoRoleSwitcher() {
-  const { session, switchDemoRole, loading } = useAuth();
-  const [busy, setBusy] = React.useState(false);
-  const current = DEMO_ACCOUNTS.find((account) => session?.user?.username === account.username);
-
-  if (!session?.demo_role_switching) return null;
+function AccountMenu() {
+  const { session, logout } = useAuth();
+  const router = useRouter();
+  const user = session?.user;
 
   return (
-    <label className="flex items-center gap-2">
-      <span className="hidden text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground xl:inline">
-        Demo role
-      </span>
-      <select
-        className="h-8 max-w-[230px] cursor-pointer rounded-[3px] border border-input bg-white px-2 text-[12.5px] text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:opacity-60"
-        value={current?.username ?? ""}
-        disabled={busy || loading}
-        aria-label="Switch demonstration role"
-        onChange={async (event) => {
-          const username = event.target.value;
-          if (!username) return;
-          setBusy(true);
-          try {
-            await switchDemoRole(username);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <option value="">
-          {session.authenticated ? "Select role…" : "Sign in as…"}
-        </option>
-        {DEMO_ACCOUNTS.map((account) => (
-          <option key={account.username} value={account.username}>
-            {account.label} — {account.scope}
-          </option>
-        ))}
-      </select>
-    </label>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+          className="flex max-w-[240px] items-center gap-2 rounded-[3px] border border-border bg-white px-2 py-1 text-left hover:bg-muted"
+          aria-label="Account menu"
+        >
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#e8eef4] text-[10.5px] font-semibold text-[#1c4f7a]">
+            {(user?.display_name ?? "?").trim().charAt(0).toUpperCase()}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[12.5px] font-medium leading-4 text-foreground">
+              {user?.display_name ?? "…"}
+            </span>
+            <span className="block truncate text-[11px] leading-4 text-muted-foreground">
+              {user?.designation_abbreviation || session?.role_label}
+              {user?.unit_name ? ` · ${user.unit_name}` : ""}
+            </span>
+          </span>
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <div className="truncate px-2 py-2 text-sm font-medium">{user?.display_name}</div>
+        <div className="-mt-2 px-2 pb-1.5 text-[11.5px] text-muted-foreground">
+          {user?.username ? <span className="font-mono">{user.username}</span> : null}
+          {user?.employee_code ? ` · ${user.employee_code}` : ""}
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => router.push("/portal/profile")}>
+          <UserRound className="mr-2 size-4" /> My profile
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => router.push("/portal/profile#assignments")}>
+          <LayoutGrid className="mr-2 size-4" /> {(session?.assignments.length ?? 0) > 1 ? "Switch workspace" : "My assignments"}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => router.push("/portal/profile/change-password")}>
+          <Settings className="mr-2 size-4" /> Change password
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => void logout()}
+        >
+          <LogOut className="mr-2 size-4" /> Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const { session, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -217,7 +275,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[228px] flex-col bg-nav lg:flex">
         <div className="border-b border-[#22384c] px-4 py-3.5">
-          <Link href="/" aria-label="Landing page">
+          <Link href="/about" aria-label="About this system">
             <BrandMark />
           </Link>
         </div>
@@ -282,37 +340,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="ml-auto flex items-center gap-3">
-            <span className="hidden items-center gap-1.5 rounded-[3px] border border-[#eeddbb] bg-[#faf1e0] px-2 py-1 text-[11px] font-medium text-[#8a5610] xl:inline-flex">
-              <ShieldCheck className="size-3.5" strokeWidth={2} />
-              Demonstration mode
-            </span>
-
-            <DemoRoleSwitcher />
-
-            <div className="hidden h-5 w-px bg-border sm:block" />
-
-            <div className="hidden text-right sm:block">
-              <div className="text-[12.5px] font-medium leading-4 text-foreground">
-                {session?.user?.display_name ?? (session?.authenticated === false ? "Guest viewer" : "…")}
-              </div>
-              <div className="text-[11px] leading-4 text-muted-foreground">
-                {session?.role_label ?? ""}
-                {session?.user?.unit_code ? ` · ${session.user.unit_code}` : ""}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={async () => {
-                await logout();
-                router.push("/");
-              }}
-              className="flex size-8 items-center justify-center rounded-[3px] border border-border bg-white text-muted-foreground hover:bg-muted hover:text-foreground"
-              title="Sign out"
-              aria-label="Sign out"
-            >
-              <LogOut className="size-4" />
-            </button>
+            <AccountMenu />
           </div>
         </header>
 

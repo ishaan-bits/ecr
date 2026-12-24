@@ -1,137 +1,30 @@
-# Demonstration Guide — ECR S&T Management System
+# ECR S&T employee demonstration
 
-A ready-to-run script for showing the prototype to departmental officers.
-Estimated runtime: **12–15 minutes**.
+From the repository root run `./scripts/setup.sh` for first-time setup, then `./scripts/dev.sh`. For an existing database, stop writes and back it up privately before running migrations. Do not use the destructive reset option. Open <http://localhost:3000>. The initial screen is employee sign-in.
 
-## Before the demo
+In a **private terminal**, run `less backend/.demo_credentials` and press `q` when done. Never project, copy into documentation or commit this file. The development-only `seed_demo_users` command writes newly created credentials once, with owner-only permissions. Re-running the command does not recover passwords. See [Authentication](docs/AUTHENTICATION.md) for resets.
 
-```bash
-./scripts/setup.sh    # first time only
-./scripts/dev.sh      # starts backend :8000 + frontend :3000
-```
-
-Check both are up:
-
-- API health: <http://127.0.0.1:8000/api/v1/health/> → `"status": "ok"`
-- UI: <http://localhost:3000>
-
-Reset to pristine seeded data at any time:
-
-```bash
-cd backend && .venv/bin/python manage.py seed_demo --reset
-```
-
-## Accounts (password `demo123`)
-
-| Username | Role | Scope |
+| Username | Illustrative designation / role | Assignment |
 | --- | --- | --- |
-| `hq.exec` | Headquarters Executive | Zone-wide (read + review) |
-| `hq.officer` | Headquarters Officer | Zone-wide read/write |
-| `div.sonpur` | Divisional Officer | Sonpur Division |
-| `field.abs` | Field Engineer | ABS demo project (Sonpur) |
-| `proj.officer` | Project Officer | Sonpur |
-| `viewer.demo` | Read-only Viewer | Zone-wide read-only |
-| `admin.demo` | System Administrator | Zone-wide + administration |
+| `demo.je.see` | JE | Sonpur ABS |
+| `demo.sse.see` | SSE | Sonpur ABS supervision |
+| `demo.srdste.see` | Sr. DSTE | Sonpur Division |
+| `demo.dste.see` | DSTE | Sonpur verification |
+| `demo.srdste.dnr` | Sr. DSTE | Danapur Division |
+| `demo.je.dhn` | JE | Dhanbad OFC |
+| `demo.pcste` | PCSTE | HQ executive |
+| `demo.hq` | Dy. CSTE | HQ officer |
+| `demo.viewer` | Read-only viewer | Sonpur Division |
+| `demo.admin` | Departmental Administrator | Employee administration |
 
-Quick switching: use the **demo role selector in the top bar** (development
-feature), or sign in at `/login` with quick sign-in tiles.
+## Walkthrough
 
-## Script
+Sign out from the account menu after each step. **Switch workspace** only changes assignments belonging to the same employee.
 
-### 1. Landing page (1 min) — `/`
+1. **Field — `demo.je.see`.** My Workspace lists the ABS project, individual activity targets and recent reports. Open `ECR-SEE-ABS-001`, then **Record Daily Progress**. Pick a date without a report. Record a small quantity on an incomplete activity, manpower and remarks. Save draft, check the live calculations, then Save and submit. Confirm history and read-only status. A quantity beyond planned scope requires explicit confirmation.
+2. **Supervisor — `demo.sse.see`.** In Project Supervision open the JE's submission. Verify progress, or supply a correction reason and return it. If returned, sign in as the author to correct and resubmit, then verify as supervisor.
+3. **Division — `demo.srdste.see`.** Check the Sonpur-only portfolio, open Awaiting approval and approve the verified report. Check project/activity management. Select Weekly progress, choose the ABS project and reporting week, then Export Excel. Submitted, verified and approved reports count once. Drafts and returns do not contribute.
+4. **Headquarters — `demo.pcste`.** Review the five divisions, separate headquarters projects, delayed work and reporting expectations. Drill into Sonpur and inspect the updated project. Compare the restricted Dhanbad JE or Sonpur viewer if desired.
+5. **Administration — `demo.admin`.** Open Employee Accounts. Create a synthetic JE with a unique employee ID, username, Sonpur posting, Field Engineer role, project scope and the ABS project. Set a private temporary password. Check Roles and Permissions, then sign out. Sign in as that employee, change the temporary password and confirm the single-project workspace. Return as administrator and deactivate the test account. See [Access control](docs/ACCESS_CONTROL.md) for transfers.
 
-- Institutional overview: zonal divisions, **live division figures pulled from
-  the database**, proposed four-level reporting workflow.
-- Point out the disclaimer: demonstration prototype, provisional hierarchy.
-
-### 2. Headquarters dashboard (2 min) — `/portal/dashboard`
-
-- Metric strip: total/active/completed/delayed projects, reports submitted vs
-  not submitted for yesterday (seeded: **8 submitted, 2 pending of 10
-  expected**).
-- Division-wise table with indicative progress; click any division to open its
-  dashboard.
-- Filters: division, category, status.
-
-### 3. Projects (2 min) — `/portal/projects`
-
-- Filter/search/sort, status badges, delay badges, progress bars.
-- Click **Add Project** to show the validated form (code, category, division,
-  contractor, dates, priority) — cancel without saving if desired.
-
-### 4. Project detail (2 min) — open `ECR-SEE-ABS-001`
-
-Tabs:
-
-- **Overview** — activity-wise physical progress (total scope, opening,
-  cumulative, remaining, completion %), project information, recent reports,
-  upcoming/delayed activities, manpower.
-- **Activities** — add/edit measurable work items with units and opening
-  balances.
-- **Daily Progress / Weekly Reports / Activity History** — quick links.
-
-Talking point: *opening balance + reported progress = cumulative; units are
-never summed across activities.*
-
-### 5. Daily progress entry (3 min) — the core workflow
-
-1. Sidebar → **Daily Progress Reports** → **Record Daily Progress**.
-2. Pick project `ECR-SEE-ABS-001` and a date **without** an existing report
-   (seeded reports cover most recent dates; try a gap date such as
-   `2026-12-13`, or any future date).
-3. The entry sheet opens spreadsheet-style: activity rows with total scope,
-   opening, before-today, **today entered**, manpower, live cumulative /
-   remaining / completion, remarks.
-4. Enter a quantity for one or two rows → **Save draft** (green confirmation).
-   - To show validation: enter a quantity that exceeds remaining scope →
-     the **Confirm over-completion** dialog lists the excess; confirm to save.
-5. **Save and submit** → status becomes *Submitted*, the sheet turns read-only.
-6. Switch role to `hq.officer` → open the same report → **Mark reviewed** or
-   **Return for correction** to show the review workflow.
-
-Talking point: drafts are excluded from all progress figures until submitted;
-reviewed reports count as final.
-
-### 6. Weekly report + Excel export (2 min) — `/portal/reports/weekly`
-
-- Select the project and a period (defaults to the current week).
-- Matrix: opening balance, one column per day, period total, cumulative,
-  remaining, completion %, remarks.
-- Click **Export Excel** to download the `.xlsx` workbook.
-- Talking point: the same calculation engine produces screen and export, so
-  numbers always agree.
-
-### 7. Monitoring (2 min)
-
-- **Deadlines and Delays** — overdue projects, upcoming targets, projects
-  missing a target date, overdue activities.
-- **Manpower** — daily manpower trend chart + per-project deployments with an
-  explicit "not unique workers" caveat.
-- **Activity History** — audit trail; point out the entries created live
-  during this demo (created → updated → submitted).
-
-### 8. Administration (1 min)
-
-- **Users and Roles** — directory with role badges and demo account list.
-- **Settings** — controlled vocabularies, units of measure, API health,
-  demo-mode flags.
-
-### 9. Permissions (30 s)
-
-- Sign in as `viewer.demo` (or use the guest mode): everything is readable,
-  all write buttons fail with a clear permission message.
-- Divisional users see **only their division's** projects and reports —
-  switch to `div.danapur` and re-open All Projects to show the scope filter.
-
-## Talking points / expected questions
-
-- **Where do the numbers come from?** `backend/apps/core/progress.py` — one
-  engine used by dashboards, screens and exports. 28 automated tests cover it.
-- **Is indicative progress official?** No — it is an unweighted average of
-  activity completion, documented as a demonstration methodology in
-  `docs/ASSUMPTIONS.md`.
-- **What about the DPR workbook?** It was not available in this workspace;
-  the report layout is a documented approximation.
-- **Data safety?** SQLite file, seeded demo data, synthetic identities only.
-- **Next steps?** `docs/ROADMAP.md` — authentication hardening, workflow
-  approvals, official DPR import, notification reminders, deployment.
+The hierarchy, delegation, reporting deadlines, approvals and calculations are demonstration assumptions. Use synthetic data only. For repeatable practice use an isolated database copy; actions persist across sign-outs.

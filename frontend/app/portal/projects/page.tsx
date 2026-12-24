@@ -1,4 +1,5 @@
 "use client";
+import { useAuth } from "@/lib/auth";
 
 import * as React from "react";
 import Link from "next/link";
@@ -38,6 +39,7 @@ function ProjectsPageInner() {
   const [ordering, setOrdering] = React.useState<SortKey>("project_code");
   const [sortDir, setSortDir] = React.useState<"asc" | "desc">("asc");
   const [createOpen, setCreateOpen] = React.useState(false);
+  const { can } = useAuth();
   const [formError, setFormError] = React.useState<string | null>(null);
 
   const { data: options } = useOptions();
@@ -101,8 +103,8 @@ function ProjectsPageInner() {
         breadcrumbs={
           <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "All Projects" }]} />
         }
-        title="All Projects"
-        subtitle="Zone-wide project portfolio across headquarters and the five divisions"
+        title={can("dashboard.view_zone") ? "All Projects" : "My Projects"}
+        subtitle="Projects within your active assignment"
         actions={
           <>
             <button
@@ -112,7 +114,7 @@ function ProjectsPageInner() {
             >
               Refresh
             </button>
-            <button
+            {can("projects.create") && <button
               type="button"
               onClick={() => {
                 setFormError(null);
@@ -122,7 +124,7 @@ function ProjectsPageInner() {
             >
               <Plus className="size-4" />
               Add Project
-            </button>
+            </button>}
           </>
         }
       />

@@ -1,4 +1,5 @@
 "use client";
+import {useAuth} from "@/lib/auth";
 
 import * as React from "react";
 import Link from "next/link";
@@ -24,6 +25,7 @@ const ENTITY_TYPES = [
 ];
 
 export default function HistoryPage() {
+  const {can} = useAuth();
   const [entityType, setEntityType] = React.useState("");
   const [limit, setLimit] = React.useState("100");
 
@@ -43,8 +45,8 @@ export default function HistoryPage() {
         breadcrumbs={
           <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Activity History" }]} />
         }
-        title="Activity History"
-        subtitle="Audit trail of changes to projects, activities and daily progress reports"
+        title="Audit History"
+        subtitle="Recent events within your current authority"
         actions={
           <button
             type="button"
@@ -60,7 +62,7 @@ export default function HistoryPage() {
         <SelectControl
           value={entityType}
           onChange={setEntityType}
-          options={ENTITY_TYPES}
+          options={can("users.view") ? [ENTITY_TYPES[0], {value:"auth", label:"Authentication"}, {value:"employee", label:"Employee accounts"}] : ENTITY_TYPES}
           className="w-48"
           aria-label="Filter by record type"
         />

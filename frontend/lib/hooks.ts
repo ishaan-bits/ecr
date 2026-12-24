@@ -30,7 +30,7 @@ export interface DashboardFilters {
   status?: string;
 }
 
-export function useHeadquartersDashboard(filters: DashboardFilters) {
+export function useHeadquartersDashboard(filters: DashboardFilters, enabled = true) {
   return useQuery({
     queryKey: ["hq-dashboard", filters],
     queryFn: () =>
@@ -41,5 +41,6 @@ export function useHeadquartersDashboard(filters: DashboardFilters) {
           status: filters.status || undefined,
         },
       }),
+    enabled,
   });
 }

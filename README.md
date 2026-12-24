@@ -20,11 +20,10 @@ entry, weekly reports with Excel export, and role-based access.
 
 Then open **http://localhost:3000**.
 
-- Landing page: `/`
-- Management portal: `/portal/dashboard`
-- Sign in: `/login` (or use the demo role switcher in the top bar)
-
-All demonstration accounts use password **`demo123`** — see `DEMO_GUIDE.md`.
+- Sign in at `/` or `/login` with an employee ID or username. `/about` describes the system.
+- `/portal/dashboard` opens the current employee's authorised workspace.
+- Development credentials are generated once in `backend/.demo_credentials` (owner only). See [the demo guide](DEMO_GUIDE.md). Sign out before demonstrating another employee.
+- For an existing installation, stop the servers, back up `backend/db.sqlite3` privately, then run the migration and seed commands below. Never reset a working database.
 
 ### Manual start
 
@@ -32,9 +31,10 @@ All demonstration accounts use password **`demo123`** — see `DEMO_GUIDE.md`.
 # Backend
 cd backend
 python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env
+test -f .env || cp .env.example .env
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py seed_demo
+.venv/bin/python manage.py seed_demo_users
 .venv/bin/python manage.py runserver 127.0.0.1:8000
 
 # Frontend (second terminal)
@@ -51,13 +51,13 @@ npm run dev
 | Projects | All projects (filter/sort/create), project detail with tabs (overview, activities, daily progress, weekly reports, history), add/edit activities |
 | Reporting | Daily progress list, spreadsheet-style daily entry sheet (draft → submit → review workflow, over-completion confirmation), weekly report matrix + Excel export |
 | Monitoring | Deadlines and delays, manpower trend (chart), activity history (audit trail) |
-| Administration | Users and roles directory, settings (controlled vocabularies, units, system status) |
+| Administration | Employee accounts, scoped assignments, transfers, password resets, audit history, permission matrix and settings |
 
 ### Progress methodology (summary)
 
 - **Activity cumulative** = opening balance (work completed before digital
   reporting, up to `opening_reference_date`) + eligible daily entries.
-- Only `submitted` and `reviewed` daily reports count; drafts are excluded.
+- `submitted`, `reviewed` (verified) and `approved` count once; drafts and returned reports are excluded.
 - **Weekly progress** = opening before the period + sum of eligible daily
   entries inside the period; cumulative and completion follow from that.
 - **Project indicative progress** = unweighted average of measurable activity
@@ -74,11 +74,11 @@ Full detail: `docs/ARCHITECTURE.md` and `docs/ASSUMPTIONS.md`.
 backend/                 Django 5.1 + DRF project (SQLite)
   apps/core/             health, options, progress calculation engine
   apps/organisation/     hierarchy, employees
-  apps/accounts/         token auth, roles, demo role switching
+  apps/accounts/         sessions, permissions, jurisdiction, employee management
   apps/contractors/      executing agencies
   apps/projects/         projects, activities, dashboards, monitoring
   apps/reporting/        daily progress reports, weekly report + Excel export
-  tests/                 28 tests (calculation engine + API)
+  tests/                 calculation, API, authorization and session tests
 frontend/                Next.js 15 (App Router) + Tailwind v4 + shadcn/ui
   app/                   landing, login, portal screens
   components/            layout shell + shared operational components
@@ -92,11 +92,11 @@ DEMO_GUIDE.md            step-by-step demonstration script
 ## Tests and checks
 
 ```bash
-# Backend (28 tests)
-cd backend && .venv/bin/python manage.py test tests
+# Backend (run from the repository root)
+(cd backend && .venv/bin/python manage.py check && .venv/bin/python manage.py test tests)
 
 # Frontend
-cd frontend && npm run lint && npx tsc --noEmit && npm run build
+(cd frontend && npm run lint && npx tsc --noEmit && npm run build)
 ```
 
 ## Documentation
@@ -104,6 +104,9 @@ cd frontend && npm run lint && npx tsc --noEmit && npm run build
 | Document | Contents |
 | --- | --- |
 | `DEMO_GUIDE.md` | Demonstration script, accounts, talking points |
+| `docs/AUTHENTICATION.md` | Sessions, credentials and recovery |
+| `docs/ACCESS_CONTROL.md` | Grant evaluation, onboarding and transfers |
+| `docs/ROLE_MATRIX.md` | Provisional permissions by role |
 | `docs/ARCHITECTURE.md` | Stack, request flow, progress engine, permissions |
 | `docs/DATA_MODEL.md` | Entities, fields, relationships |
 | `docs/API.md` | Endpoint reference |
@@ -115,6 +118,4 @@ cd frontend && npm run lint && npx tsc --noEmit && npm run build
 - The source workbook `DPR 22.11.2025.xlsx` was **not available** in this
   workspace; seeded data and report layouts are demonstration approximations
   (see `docs/ASSUMPTIONS.md`).
-- `DEMO_MODE=true` gives anonymous read-only access; writes require an
-  authenticated non-viewer role. `DEMO_ROLE_SWITCHING` is development-only.
-- Local git repository; nothing has been pushed anywhere.
+- `DEMO_MODE` affects metadata only. Protected endpoints always require employee sessions and valid assignments.

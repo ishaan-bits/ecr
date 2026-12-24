@@ -8,25 +8,14 @@ import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { EmptyState } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell } from "@/components/shared/Table";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import Link from "next/link";
 
 interface HealthPayload {
   status: string;
   service: string;
   database: string;
   demo_mode: boolean;
-  project_count: number;
 }
-
-const ROLE_CAPABILITIES: Record<string, string> = {
-  system_admin: "Full zone-wide access, including user administration.",
-  hq_executive: "Zone-wide read access and approval-level review.",
-  hq_officer: "Zone-wide read and write access to projects and reports.",
-  divisional_officer: "Read and write within their own division.",
-  project_officer: "Read and write on projects assigned within their division.",
-  field_engineer: "Read and write daily progress for their assigned projects.",
-  viewer: "Read-only access to dashboards and reports.",
-};
 
 function OptionChips({ title, options }: { title: string; options: Option[] }) {
   return (
@@ -101,7 +90,7 @@ export default function AdminSettingsPage() {
         subtitle="Demonstration configuration: controlled vocabularies, units of measure and system status"
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
           <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">API status</div>
           <div className="mt-1 flex items-center gap-2 text-[21px] font-semibold">
@@ -113,21 +102,16 @@ export default function AdminSettingsPage() {
           </div>
         </div>
         <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">Projects in database</div>
-          <div className="mt-1 text-[21px] font-semibold num">{health?.project_count ?? "—"}</div>
-          <div className="mt-0.5 text-[11.5px] text-muted-foreground">seed_demo command</div>
+          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">Authentication</div>
+          <div className="mt-1 text-[21px] font-semibold">Required</div>
+          <div className="mt-0.5 text-[11.5px] text-muted-foreground">Employee sessions</div>
         </div>
         <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
           <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">Demo mode</div>
           <div className="mt-1 text-[21px] font-semibold">{options.demo_mode ? "On" : "Off"}</div>
           <div className="mt-0.5 text-[11.5px] text-muted-foreground">
-            anonymous read-only access
+            Demonstration metadata only
           </div>
-        </div>
-        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">Demo role switching</div>
-          <div className="mt-1 text-[21px] font-semibold">{options.demo_role_switching ? "On" : "Off"}</div>
-          <div className="mt-0.5 text-[11.5px] text-muted-foreground">development only</div>
         </div>
       </div>
 
@@ -181,19 +165,12 @@ export default function AdminSettingsPage() {
             <p className="mt-3 border-t border-border pt-2.5 text-[11.5px] leading-4 text-muted-foreground">
               Configuration values are demonstration defaults and can be extended in{" "}
               <code className="font-mono">apps/core/views.py</code> without changing the frontend
-              structure. Write operations require an authenticated non-viewer role.
+              structure. Changes require an explicit permission in the current assignment.
             </p>
           </Panel>
 
           <Panel title="Role capabilities">
-            <ul className="space-y-1.5 text-[12.5px]">
-              {options.roles.map((role) => (
-                <li key={role.value} className="flex items-start gap-2">
-                  <StatusBadge status={role.value} label={role.label} />
-                  <span className="text-muted-foreground">{ROLE_CAPABILITIES[role.value] ?? "Role-based access."}</span>
-                </li>
-              ))}
-            </ul>
+            <Link className="text-sm text-primary hover:underline" href="/portal/admin/roles">View roles and permissions →</Link>
           </Panel>
         </div>
       </div>

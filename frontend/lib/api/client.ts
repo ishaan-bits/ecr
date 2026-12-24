@@ -1,25 +1,18 @@
 /**
- * Centralised typed API client.
+ * Centralised typed API client (session-cookie edition).
  *
  * All HTTP communication with the Django backend goes through this module so
- * that base URLs, authentication headers and error handling stay in one place.
+ * that the base URL, CSRF handling and error handling stay in one place.
+ *
+ * Authentication is a server-side session: the browser stores an HttpOnly
+ * session cookie and a readable CSRF cookie. No token is ever kept in
+ * localStorage. Unsafe methods carry the CSRF token in the `X-CSRFToken`
+ * header, which Django accepts alongside the cookie.
  */
 
+/** Same-origin by default; `/api/*` is proxied to Django by next.config.ts. */
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000/api/v1";
-
-const TOKEN_KEY = "ecr_st_token";
-
-export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(TOKEN_KEY);
-}
-
-export function setToken(token: string | null) {
-  if (typeof window === "undefined") return;
-  if (token) window.localStorage.setItem(TOKEN_KEY, token);
-  else window.localStorage.removeItem(TOKEN_KEY);
-}
+  "/api/v1";
 
 export class ApiError extends Error {
   status: number;
@@ -35,6 +28,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Raised (as an event) whenever the server reports the session is gone. */
+export const SESSION_EXPIRED_EVENT = "ecr:session-expired";
+
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 interface RequestOptions {
@@ -42,10 +38,45 @@ interface RequestOptions {
   signal?: AbortSignal;
   query?: Record<string, string | number | boolean | null | undefined>;
   headers?: Record<string, string>;
+  /** Skip the CSRF pre-flight (used by the CSRF bootstrap call itself). */
+  skipCsrf?: boolean;
+}
+
+const UNSAFE_METHODS: ReadonlySet<Method> = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+let csrfBootstrap: Promise<string | null> | null = null;
+
+/** Ensure a CSRF token is available; returns the token or null. */
+async function ensureCsrfToken(): Promise<string | null> {
+  const existing = readCookie("csrftoken");
+  if (existing) return existing;
+  if (!csrfBootstrap) {
+    csrfBootstrap = fetch(`${API_BASE_URL}/auth/csrf`, {
+      credentials: "include",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const data = (await response.json()) as { csrfToken?: string };
+        return data.csrfToken ?? readCookie("csrftoken");
+      })
+      .catch(() => null)
+      .finally(() => {
+        csrfBootstrap = null;
+      });
+  }
+  return csrfBootstrap;
 }
 
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
-  const url = path.startsWith("http") ? path : `${API_BASE_URL}${path}`;
+  const url = `${API_BASE_URL}${path.replace(/\/$/, "")}`;
   if (!query) return url;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -53,7 +84,13 @@ function buildUrl(path: string, query?: RequestOptions["query"]): string {
     params.append(key, String(value));
   }
   const qs = params.toString();
-  return qs ? `${url}${url.includes("?") ? "&" : "?"}${qs}` : url;
+  if (!qs) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}${qs}`;
+}
+
+function notifySessionExpired() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
 }
 
 async function parseError(response: Response): Promise<ApiError> {
@@ -64,7 +101,12 @@ async function parseError(response: Response): Promise<ApiError> {
     if (typeof data?.detail === "string") detail = data.detail;
     else if (typeof data?.message === "string") detail = data.message;
     else if (Array.isArray(data?.detail)) detail = data.detail.join(" ");
-    else if (data?.error && data?.detail) detail = String(data.detail);
+    else if (data?.detail && typeof data.detail === "object") {
+      const messages = (obj: Record<string, unknown>): string => Object.entries(obj).map(([key, value]) =>
+        `${key.replaceAll("_", " ")}: ${value && typeof value === "object" && !Array.isArray(value) ? messages(value as Record<string, unknown>) : String(value)}`
+      ).join(" ");
+      detail = messages(data.detail);
+    }
     if (data && typeof data === "object" && "fields" in data && data.fields) {
       fields = data.fields as Record<string, unknown>;
     } else if (data && typeof data === "object") {
@@ -78,9 +120,11 @@ async function parseError(response: Response): Promise<ApiError> {
 
 async function request<T>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
-  const token = getToken();
-  if (token) headers.Authorization = `Token ${token}`;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (UNSAFE_METHODS.has(method) && !options.skipCsrf) {
+    const token = await ensureCsrfToken();
+    if (token) headers["X-CSRFToken"] = token;
+  }
 
   let response: Response;
   try {
@@ -89,6 +133,7 @@ async function request<T>(method: Method, path: string, options: RequestOptions 
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: options.signal,
+      credentials: "include",
       cache: "no-store",
     });
   } catch {
@@ -98,6 +143,7 @@ async function request<T>(method: Method, path: string, options: RequestOptions 
     );
   }
 
+  if (response.status === 401) notifySessionExpired();
   if (!response.ok) throw await parseError(response);
   if (response.status === 204) return undefined as T;
   const text = await response.text();
@@ -117,9 +163,12 @@ export const api = {
   /** Download a file (Excel export) and hand it to the browser. */
   async download(path: string, filename: string, query?: RequestOptions["query"]) {
     const headers: Record<string, string> = {};
-    const token = getToken();
-    if (token) headers.Authorization = `Token ${token}`;
-    const response = await fetch(buildUrl(path, query), { headers, cache: "no-store" });
+    const response = await fetch(buildUrl(path, query), {
+      headers,
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (response.status === 401) notifySessionExpired();
     if (!response.ok) throw await parseError(response);
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);

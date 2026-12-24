@@ -4,10 +4,7 @@ Base URL: `http://127.0.0.1:8000/api/v1`
 
 ## Conventions
 
-- **Auth:** `Authorization: Token <key>` (obtained from `/auth/login/` or
-  `/auth/switch-role/`). With `DEMO_MODE=true`, unauthenticated callers are
-  treated as a zone-wide read-only **viewer**; all writes then fail with a
-  clear permission error.
+- **Auth:** Django session cookie, `X-CSRFToken` on unsafe methods including login. See [Authentication](AUTHENTICATION.md). The paths here are Django paths. The same-origin frontend proxy normalizes trailing slashes.
 - **Pagination:** DRF `PageNumberPagination` (page size 25) returns
   `{count, next, previous, results}`. Endpoints listed as *plain array*
   return a JSON array directly.
@@ -16,33 +13,50 @@ Base URL: `http://127.0.0.1:8000/api/v1`
   validation errors such as over-completion also return
   `fields.over_completion: [{activity_id, activity_code, planned, cumulative,
   excess, unit}]`.
-- **Scope:** roles below HQ (`divisional_officer`, `project_officer`,
-  `field_engineer`) only ever receive rows for their own division.
+- **Scope:** current assignment only. Missing authentication: 401; forbidden action: 403; out-of-scope record: 404. Repeated failed sign-ins: 429.
 
 ## System
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/health/` | `{status, version, project_count, activity_count, report_count, demo_mode}` |
+| GET | `/health/` | `{status, service, database, demo_mode}`; no portfolio figures |
 | GET | `/settings/options/` | controlled vocabularies, units, roles, demo flags |
 
 ## Authentication — `/auth/`
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/login/` | `{username, password}` → `{token, user:{...}}` |
-| POST | `/logout/` | invalidate current token |
-| GET | `/me/` | current user, role, unit, effective scope |
-| POST | `/switch-role/` | **development only** (`DEMO_ROLE_SWITCHING`): `{username}` + password `demo123` → `{token, user}` for demo role switching |
+| GET | `/csrf/` | issue cookie and return `csrfToken` |
+| POST | `/login/` | `{username, password}` → session payload. `username` accepts employee ID. |
+| POST | `/logout/` | flush current session |
+| GET | `/me/` | authentication state, employee, assignments, active assignment ID, permissions, workspace, destination, password change flag and expiry |
+| POST | `/change-password/` | `current_password`, `new_password`, `confirm_password` |
+| GET | `/assignments/`, `/permissions/` | own current grants and effective permissions, respectively |
+| POST | `/switch-assignment/` | `assignment_id` (integer, own current assignment) → updated session |
+
+## Employee administration
+
+All IDs below refer to employee profiles. The portal does not expose password hashes or echo submitted passwords.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/users/` | `search`, `unit`, `designation`, `role`, `status`, `page`; 20 per page, `{count, results}` |
+| POST | `/users/` | `employee_code`, `display_name`, `username`, `password`, `designation`, `unit`, `assignment`; optional email, phone, section, admin_manager, functional_manager, is_active |
+| GET | `/users/choices/` | assignment reference labels and administration counts |
+| GET/PATCH | `/users/<id>/` | details including assignment history; posting changes require a replacement `assignment` |
+| POST | `/users/<id>/assignments/` | role code, scope_type, unit ID, project ID for project scope, optional start_date/end_date, replace flag |
+| POST | `/users/<id>/revoke/` | `assignment_id` |
+| POST | `/users/<id>/activate/`, `/users/<id>/deactivate/` | update account status |
+| POST | `/users/<id>/reset-password/` | `password` (temporary); first-login change required |
+| GET | `/roles/` | granted codes, available scopes and assigned employee counts |
 
 ## Organisation — `/organisation/`
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/hierarchy/` | full unit tree with employees |
-| GET/POST | `/units/` | organisation units (paginated) |
-| GET/PUT/PATCH/DELETE | `/units/<id>/` | |
-| GET/POST | `/designations/`, `/employees/` | directory endpoints |
+| GET | `/hierarchy/` | scoped unit tree with employees |
+| GET | `/units/`, `/units/<id>/` | organisation units |
+| GET | `/designations/`, `/employees/` | directory endpoints |
 
 ## Projects — `/projects/`, `/activities/`, `/units-of-measure/`
 
@@ -52,8 +66,8 @@ Base URL: `http://127.0.0.1:8000/api/v1`
 | GET/PUT/PATCH/DELETE | `/projects/<id>/` | |
 | GET | `/projects/<id>/dashboard/` | full project dashboard: activities with stats, recent reports, upcoming/delayed, manpower |
 | GET/POST | `/activities/` | **plain array**; filter `project` (required for lists), `is_active` |
-| GET/PUT/PATCH/DELETE | `/activities/<id>/` | |
-| GET/POST | `/units-of-measure/` | UoM vocabulary |
+| GET/PUT/PATCH | `/activities/<id>/` | no hard deletion |
+| GET | `/units-of-measure/` | UoM vocabulary |
 
 `ProjectSerializer` includes `division_name`, `division_code`,
 `category_label`, `is_overdue`, `indicative_progress` (computed, batched).
@@ -63,13 +77,13 @@ Base URL: `http://127.0.0.1:8000/api/v1`
 | Method | Path | Query params | Notes |
 | --- | --- | --- | --- |
 | GET | `/dashboard/headquarters/` | `division`, `category`, `status`, `search` | totals, report submission status for yesterday, division-wise rows |
-| GET | `/divisions/` | — | division list with headline figures (paginated) |
+| GET | `/dashboard/me/`, `/dashboard/pending-actions/` | — | resolved destination and scoped workflow counts |
+| GET | `/divisions/` | — | scoped rows; `division_count` excludes HQ |
 | GET | `/divisions/<id>/` | — | division detail |
 | GET | `/divisions/<id>/dashboard/` | `category`, `status` | divisional dashboard |
 | GET | `/monitoring/deadlines/` | `division`, `category`, `delay_status` (`all`/`overdue`/`upcoming`/`missing`) | overdue projects, upcoming targets, missing target dates, overdue activities |
 | GET | `/monitoring/manpower/` | `division`, `days` (default 14) | daily trend + per-project deployments |
-| GET | `/monitoring/history/` | `project`, `entity_type`, `limit` (default 50) | audit trail (paginated) |
-| GET | `/users/` | — | employee/role directory with demo account list (paginated) |
+| GET | `/monitoring/history/` | `project`, `entity_type`, `limit` (default 50) | audit permission required |
 | GET | `/contractors/` | — | agencies with project counts (paginated) |
 
 ## Daily progress — `/reports/daily/`
@@ -83,8 +97,9 @@ Base URL: `http://127.0.0.1:8000/api/v1`
 | PATCH | `/reports/daily/<id>/` | update draft/returned report (upserts and deletes entries atomically) |
 | POST | `/reports/daily/<id>/submit/` | draft/returned → submitted |
 | POST | `/reports/daily/<id>/review/` | submitted → reviewed (HQ/reviewer roles) |
-| POST | `/reports/daily/<id>/return/` | submitted → returned for correction (+ optional reason) |
-| POST | `/reports/daily/<id>/reopen/` | reviewed → draft |
+| POST | `/reports/daily/<id>/return/` | submitted or reviewed → returned for correction; `remark` required |
+| POST | `/reports/daily/<id>/reopen/` | reviewed → draft; `remark` required |
+| POST | `/reports/daily/<id>/approve/` | reviewed → approved (locked) |
 
 Validation: quantities ≥ 0, no duplicate activity rows, activity must belong
 to the project, **over-completion blocked unless
@@ -100,10 +115,4 @@ to the project, **over-completion blocked unless
 
 ## Roles and scope
 
-| Role | Read | Write |
-| --- | --- | --- |
-| `system_admin` | zone | yes (+ user directory/admin) |
-| `hq_executive` | zone | no |
-| `hq_officer` | zone | yes |
-| `divisional_officer`, `project_officer`, `field_engineer` | own division | own division |
-| `viewer` (incl. anonymous in demo mode) | zone | no |
+See [Role matrix](ROLE_MATRIX.md) and [Access control](ACCESS_CONTROL.md).

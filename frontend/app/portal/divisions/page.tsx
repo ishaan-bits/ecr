@@ -12,7 +12,8 @@ import { ProgressBar } from "@/components/shared/MetricStrip";
 
 export default function DivisionsPage() {
   const { data, isLoading, isError, error, refetch } = useDivisions();
-  const rows = data?.divisions ?? [];
+  const rows = data?.divisions.filter(row => row.unit_type === "division") ?? [];
+  const hq = data?.divisions.find(row => row.unit_type === "headquarters");
 
   return (
     <div>
@@ -21,7 +22,7 @@ export default function DivisionsPage() {
           <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Divisions" }]} />
         }
         title="Divisions"
-        subtitle="East Central Railway — zonal headquarters and its five divisions"
+        subtitle={`East Central Railway · ${rows.length} authorised division${rows.length === 1 ? "" : "s"}`}
         actions={
           <button
             type="button"
@@ -33,6 +34,7 @@ export default function DivisionsPage() {
         }
       />
 
+      {hq && <Panel className="mb-4" title={hq.name}><Link href="/portal/headquarters" className="text-sm text-primary">Headquarters overview · {hq.total_projects} headquarters projects</Link></Panel>}
       <Panel title="Division overview" description="All figures are derived from recorded projects and reports" flush>
         <TableShell className="border-0">
           <DataTable

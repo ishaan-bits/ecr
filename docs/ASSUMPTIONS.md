@@ -26,7 +26,7 @@ demonstration prototype.
 
 ## Progress methodology
 
-4. **Contributing statuses:** only `submitted` and `reviewed` daily reports
+4. **Contributing statuses:** only `submitted`, `reviewed` and `approved` daily reports
    count toward progress. Drafts and returned-for-correction reports are
    excluded (a returned report must be resubmitted).
 5. **Opening balance:** `opening_completed` is work completed before digital
@@ -62,19 +62,10 @@ demonstration prototype.
 
 ## Access and workflow
 
-14. **Roles are software roles, not official railway designations**
-    (`docs/roles.py` says so explicitly). They approximate the four-level
-    workflow in the brief (HQ executive → HQ officer → divisional →
-    field/project officer) plus admin and read-only viewer.
-15. **`DEMO_MODE=true`** grants anonymous read-only access so officers can
-    explore the portal without accounts. Writes always require an
-    authenticated non-viewer role. This must be disabled for any real
-    deployment.
-16. **`DEMO_ROLE_SWITCHING=true`** enables the top-bar role switcher for the
-    demonstration (password `demo123`). Development-only flag.
-17. **Review authority:** `submitted → reviewed` is intended for HQ/officer
-    roles; divisional users submit and return for correction. Transitions
-    are validated server-side.
+14. **Organisation:** the specified ECR structure has Hajipur HQ and five divisions. The reporting lines and all employee records are illustrative.
+15. **Authentication:** `DEMO_MODE` grants no access. Employees need an active session and assignment.
+16. **Delegation:** the nine software roles and scopes in [ROLE_MATRIX.md](ROLE_MATRIX.md) are demonstration policy pending internal confirmation.
+17. **Review:** verification and approval are separate, server-enforced actions. The chain and correction policy require departmental approval.
 18. **Every create/update/transition writes an audit entry** (Activity
     History), with actor, action and a human-readable summary.
 
@@ -87,7 +78,7 @@ demonstration prototype.
     JSON returns numbers, not strings.
 21. **One calculation engine** (`apps/core/progress.py`) is used by
     dashboards, screens, weekly reports and exports so figures can never
-    disagree; 28 automated tests pin its behaviour.
+    disagree; automated tests check its behaviour.
 22. **N+1 avoidance:** dashboard queries use batch helpers
     (`activity_stats_batch`, `project_indicative_progress_batch`, …).
 23. **Excel export** is generated with OpenPyXL from the same weekly payload
