@@ -18,7 +18,10 @@ function brandMark(size = "size-9", icon = "size-5") {
   );
 }
 
-const demoPassword = process.env.NODE_ENV === "development" ? process.env.NEXT_PUBLIC_DEMO_PASSWORD : undefined;
+// Demo password banner + account picker are opt-in: the value is inlined at
+// build time, so the UI only shows them when NEXT_PUBLIC_DEMO_PASSWORD is
+// explicitly configured for that deployment (never by default).
+const demoPassword = process.env.NEXT_PUBLIC_DEMO_PASSWORD || undefined;
 const demoAccounts = [
   ["demo.je.see", "JE · Sonpur ABS"],
   ["demo.je.dhn", "JE · Dhanbad OFC"],

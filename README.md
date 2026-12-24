@@ -22,7 +22,7 @@ Then open **http://localhost:3000**.
 
 - Sign in at `/` or `/login` with an employee ID or username. `/about` describes the system.
 - `/portal/dashboard` opens the current employee's authorised workspace.
-- All seeded `demo.*` accounts share the development password **`EcrDemo2026!`**, shown on the sign-in page in development (production builds hide it). See [the demo guide](DEMO_GUIDE.md). Sign out before demonstrating another employee.
+- All seeded `demo.*` accounts share the development password **`EcrDemo2026!`**; the sign-in page shows it and offers the account picker only when `NEXT_PUBLIC_DEMO_PASSWORD` is configured for that deployment (hidden by default). See [the demo guide](DEMO_GUIDE.md). Sign out before demonstrating another employee.
 - For an existing installation, stop the servers, back up `backend/db.sqlite3` privately, then run the migration and seed commands below. Never reset a working database.
 
 ### Manual start
