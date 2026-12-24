@@ -190,11 +190,12 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 function BrandMark() {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-[3px] border border-[#33506b] bg-[#1d3b57] text-[#9ec6e8]">
-        <svg viewBox="0 0 24 24" className="size-4.5" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-          <path d="M4 17h16M6 17V9a6 6 0 0 1 12 0v8M9 20l1.5-3M15 20l-1.5-3" strokeLinecap="round" />
-        </svg>
-      </span>
+      <img
+        src="/indian-railways.svg"
+        alt=""
+        aria-hidden
+        className="size-8 shrink-0 rounded-full"
+      />
       <span className="min-w-0">
         <span className="block truncate text-[13.5px] font-semibold leading-4 text-white">ECR S&amp;T</span>
         <span className="block truncate text-[11px] leading-4 text-[#8ea3b5]">Management System</span>

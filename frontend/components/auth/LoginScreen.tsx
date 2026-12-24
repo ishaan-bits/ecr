@@ -8,13 +8,14 @@ import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 
-function brandMark(size = "size-9", icon = "size-5") {
+function brandMark(size = "size-9") {
   return (
-    <span className={`flex ${size} shrink-0 items-center justify-center rounded-[3px] border border-[#33506b] bg-[#1d3b57] text-[#9ec6e8]`}>
-      <svg viewBox="0 0 24 24" className={icon} fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-        <path d="M4 17h16M6 17V9a6 6 0 0 1 12 0v8M9 20l1.5-3M15 20l-1.5-3" strokeLinecap="round" />
-      </svg>
-    </span>
+    <img
+      src="/indian-railways.svg"
+      alt=""
+      aria-hidden
+      className={`${size} shrink-0 rounded-full`}
+    />
   );
 }
 
@@ -100,7 +101,7 @@ export function LoginScreen() {
       <div className="relative hidden flex-col justify-between gap-6 bg-nav px-10 py-8 lg:flex">
         <div>
           <Link href="/about" className="inline-flex items-center gap-2.5">
-            {brandMark("size-9", "size-5")}
+            {brandMark("size-9")}
             <span>
               <span className="block text-[15px] font-semibold leading-5 text-white">ECR S&amp;T</span>
               <span className="block text-[11.5px] leading-5 text-[#8ea3b5]">Management System</span>
@@ -139,7 +140,7 @@ export function LoginScreen() {
         <div className="w-full max-w-md">
           <div className="mb-6 flex items-center justify-between lg:hidden">
             <Link href="/about" className="flex items-center gap-2">
-              {brandMark("size-8", "size-4")}
+              {brandMark("size-8")}
               <span className="text-[14px] font-semibold">ECR S&amp;T</span>
             </Link>
             <Link href="/about" className="text-[13px] font-medium text-primary hover:underline">

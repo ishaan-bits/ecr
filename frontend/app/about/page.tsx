@@ -197,11 +197,12 @@ export default function AboutPage() {
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-[3px] bg-nav text-[#9ec6e8]">
-              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-                <path d="M4 17h16M6 17V9a6 6 0 0 1 12 0v8M9 20l1.5-3M15 20l-1.5-3" strokeLinecap="round" />
-              </svg>
-            </span>
+            <img
+              src="/indian-railways.svg"
+              alt=""
+              aria-hidden
+              className="size-9 shrink-0 rounded-full"
+            />
             <div className="min-w-0">
               <p className="truncate text-[14.5px] font-semibold leading-5 text-foreground">
                 East Central Railway
