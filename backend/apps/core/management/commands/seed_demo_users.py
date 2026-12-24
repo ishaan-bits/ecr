@@ -169,8 +169,10 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        if not settings.DEBUG:
-            raise CommandError('Demo sign-in accounts are for local development only.')
+        if not settings.DEBUG and not settings.DEMO_MODE:
+            raise CommandError(
+                'Demo sign-in accounts require DEBUG or DEMO_MODE=true.'
+            )
         supplied_password = options["password"]
         User = get_user_model()
 

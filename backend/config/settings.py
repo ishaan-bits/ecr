@@ -174,9 +174,9 @@ CORS_ALLOW_CREDENTIALS = True
 # ---------------------------------------------------------------------------
 # Application behaviour flags
 # ---------------------------------------------------------------------------
-# DEMO_MODE only controls whether demonstration metadata (seed flags) is
-# surfaced. It no longer grants anonymous access: every operational endpoint
-# requires an authenticated employee session.
+# DEMO_MODE flags demonstration deployments: it surfaces demonstration
+# metadata (seed flags) and authorises seed_demo_users. It never grants
+# anonymous access: every operational endpoint requires an employee session.
 DEMO_MODE = os.environ.get("DEMO_MODE", "false").lower() in ("1", "true", "yes")
 
 # Legacy flag: the unrestricted demonstration role switcher has been removed
