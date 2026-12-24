@@ -1,0 +1,744 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Save } from "lucide-react";
+import { api, ApiError } from "@/lib/api/client";
+import type { DailyReportPayload, Option, Project } from "@/lib/api/types";
+import { useDivisions } from "@/lib/hooks";
+import { formatDate, formatNumber } from "@/lib/format";
+import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { Panel } from "@/components/shared/Panel";
+import { Field, SelectControl, TextInput, EmptyState } from "@/components/shared/Controls";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { ProgressBar } from "@/components/shared/MetricStrip";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+interface EditableRow {
+  activity_id: number;
+  activity_code: string;
+  activity_name: string;
+  unit_symbol: string;
+  total_quantity: number;
+  opening_completed: number;
+  previously_completed: number;
+  target_date: string | null;
+  quantity: string;
+  manpower: string;
+  remarks: string;
+}
+
+interface OverCompletionItem {
+  activity_id: number;
+  activity_code: string;
+  planned: number;
+  cumulative: number;
+  excess: number;
+  unit: string;
+}
+
+function todayIso(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function payloadToRows(payload: DailyReportPayload): EditableRow[] {
+  return payload.rows.map((row) => ({
+    activity_id: row.activity_id,
+    activity_code: row.activity_code,
+    activity_name: row.activity_name,
+    unit_symbol: row.unit_symbol,
+    total_quantity: row.total_quantity,
+    opening_completed: row.opening_completed,
+    previously_completed: row.previously_completed,
+    target_date: row.target_date,
+    quantity: row.entered_quantity === null || row.entered_quantity === undefined ? "" : String(row.entered_quantity),
+    manpower: row.manpower === null || row.manpower === undefined ? "" : String(row.manpower),
+    remarks: row.entry_remarks ?? "",
+  }));
+}
+
+function buildEntries(rows: EditableRow[]) {
+  return rows
+    .filter((row) => row.quantity.trim() !== "" || row.manpower.trim() !== "" || row.remarks.trim() !== "")
+    .map((row) => ({
+      activity_id: row.activity_id,
+      quantity_completed: row.quantity.trim() === "" ? null : row.quantity.trim(),
+      manpower: row.manpower.trim() === "" ? null : Number(row.manpower),
+      remarks: row.remarks,
+    }));
+}
+
+function rowMath(row: EditableRow) {
+  const entered = row.quantity.trim() === "" ? 0 : Number(row.quantity) || 0;
+  const cumulative = row.previously_completed + entered;
+  const remaining = row.total_quantity - cumulative;
+  const percent =
+    row.total_quantity > 0 ? Math.min(100, (cumulative / row.total_quantity) * 100) : null;
+  return { entered, cumulative, remaining, percent };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Project + date picker (no project selected)                                */
+/* -------------------------------------------------------------------------- */
+
+function EntryPicker() {
+  const router = useRouter();
+  const { data: divisionsData } = useDivisions();
+  const [project, setProject] = React.useState("");
+  const [division, setDivision] = React.useState("");
+  const [date, setDate] = React.useState(todayIso());
+
+  const { data: projects } = useQuery({
+    queryKey: ["projects", { division }],
+    queryFn: () =>
+      api.get<Project[]>("/projects/", { query: { division: division || undefined, limit: 300 } }),
+  });
+
+  const divisionOptions: Option[] = React.useMemo(
+    () =>
+      (divisionsData?.divisions ?? [])
+        .filter((row) => row.unit_type !== "headquarters")
+        .map((row) => ({ value: String(row.id), label: row.name })),
+    [divisionsData],
+  );
+
+  const projectOptions: Option[] = React.useMemo(
+    () =>
+      (projects ?? []).map((row) => ({
+        value: String(row.id),
+        label: `${row.project_code} — ${row.project_name}`,
+      })),
+    [projects],
+  );
+
+  return (
+    <Panel title="Record daily progress" description="Choose a project and reporting date to open the entry sheet">
+      <div className="grid max-w-xl gap-3 sm:grid-cols-2">
+        <Field label="Division" htmlFor="pick-division">
+          <SelectControl
+            id="pick-division"
+            value={division}
+            onChange={(value) => {
+              setDivision(value);
+              setProject("");
+            }}
+            options={divisionOptions}
+            placeholder="All divisions"
+          />
+        </Field>
+        <Field label="Reporting date" htmlFor="pick-date">
+          <TextInput id="pick-date" type="date" value={date} max={todayIso()} onChange={(event) => setDate(event.target.value)} />
+        </Field>
+        <Field label="Project" htmlFor="pick-project" className="sm:col-span-2">
+          <SelectControl
+            id="pick-project"
+            value={project}
+            onChange={setProject}
+            options={projectOptions}
+            placeholder={projectOptions.length ? "Select a project…" : "Loading projects…"}
+          />
+        </Field>
+      </div>
+      <div className="mt-4 flex items-center gap-2 border-t border-border pt-3">
+        <Button
+          type="button"
+          disabled={!project}
+          onClick={() => router.push(`/portal/reports/daily/entry?project=${project}&date=${date}`)}
+        >
+          Open entry sheet
+        </Button>
+        <Link
+          href="/portal/reports/daily"
+          className="text-[12.5px] font-medium text-primary hover:underline"
+        >
+          View existing reports
+        </Link>
+      </div>
+    </Panel>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Entry sheet                                                                 */
+/* -------------------------------------------------------------------------- */
+
+function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
+  const queryClient = useQueryClient();
+
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["daily-entry", projectId, date],
+    queryFn: () =>
+      api.get<DailyReportPayload>("/reports/daily/prepare/", { query: { project: projectId, date } }),
+  });
+
+  const [rows, setRows] = React.useState<EditableRow[]>([]);
+  const [header, setHeader] = React.useState({
+    railway_site_supervisor: "",
+    agency_site_supervisor: "",
+    general_remarks: "",
+    constraints: "",
+  });
+  const [reportId, setReportId] = React.useState<number | null>(null);
+  const [reportStatus, setReportStatus] = React.useState<string | null>(null);
+  const [dirty, setDirty] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
+  const [overCompletion, setOverCompletion] = React.useState<OverCompletionItem[] | null>(null);
+  const [pendingAction, setPendingAction] = React.useState<"save" | "submit">("save");
+
+  React.useEffect(() => {
+    if (!data) return;
+    setRows(payloadToRows(data));
+    setReportId(data.report?.id ?? null);
+    setReportStatus(data.report?.status ?? null);
+    setHeader({
+      railway_site_supervisor: data.report?.railway_site_supervisor ?? data.project?.railway_site_supervisor ?? "",
+      agency_site_supervisor: data.report?.agency_site_supervisor ?? data.project?.agency_site_supervisor ?? "",
+      general_remarks: data.report?.general_remarks ?? "",
+      constraints: data.report?.constraints ?? "",
+    });
+    setDirty(false);
+    setFormError(null);
+    setNotice(null);
+  }, [data]);
+
+  const editable = reportStatus === null || reportStatus === "draft" || reportStatus === "returned";
+
+  const updateRow = (activityId: number, patch: Partial<EditableRow>) => {
+    setRows((current) =>
+      current.map((row) => (row.activity_id === activityId ? { ...row, ...patch } : row)),
+    );
+    setDirty(true);
+    setNotice(null);
+  };
+
+  const totals = React.useMemo(() => {
+    let enteredCount = 0;
+    let manpower = 0;
+    let overCount = 0;
+    for (const row of rows) {
+      const math = rowMath(row);
+      if (row.quantity.trim() !== "") enteredCount += 1;
+      manpower += row.manpower.trim() === "" ? 0 : Number(row.manpower) || 0;
+      if (math.remaining < 0) overCount += 1;
+    }
+    return { enteredCount, manpower, overCount, total: rows.length };
+  }, [rows]);
+
+  const saveMutation = useMutation({
+    mutationFn: async (options: { allowOver: boolean; nextStatus?: "draft" | "submit" }) => {
+      const body = {
+        project: Number(projectId),
+        reporting_date: date,
+        entries: buildEntries(rows),
+        status: "draft",
+        railway_site_supervisor: header.railway_site_supervisor,
+        agency_site_supervisor: header.agency_site_supervisor,
+        general_remarks: header.general_remarks,
+        constraints: header.constraints,
+        allow_over_completion: options.allowOver,
+      };
+      const saved = reportId
+        ? await api.patch<DailyReportPayload>(`/reports/daily/${reportId}/`, {
+            entries: body.entries,
+            reporting_date: date,
+            status: "draft",
+            railway_site_supervisor: body.railway_site_supervisor,
+            agency_site_supervisor: body.agency_site_supervisor,
+            general_remarks: body.general_remarks,
+            constraints: body.constraints,
+            allow_over_completion: options.allowOver,
+          })
+        : await api.post<DailyReportPayload>("/reports/daily/", body);
+
+      const savedId = saved.report?.id ?? null;
+      if (options.nextStatus === "submit" && savedId) {
+        return await api.post<DailyReportPayload>(`/reports/daily/${savedId}/submit/`);
+      }
+      return saved;
+    },
+    onSuccess: (payload) => {
+      setOverCompletion(null);
+      setFormError(null);
+      setDirty(false);
+      setReportId(payload.report?.id ?? null);
+      setReportStatus(payload.report?.status ?? null);
+      setRows(payloadToRows(payload));
+      setNotice(
+        payload.report?.status === "submitted"
+          ? "Daily progress report submitted for review."
+          : "Draft saved.",
+      );
+      void queryClient.invalidateQueries({ queryKey: ["daily-reports"] });
+      void queryClient.invalidateQueries({ queryKey: ["hq-dashboard"] });
+    },
+    onError: (err) => {
+      if (err instanceof ApiError) {
+        const over = err.fields?.over_completion;
+        if (Array.isArray(over) && over.length > 0) {
+          setOverCompletion(over as OverCompletionItem[]);
+          return;
+        }
+        setFormError(err.detail);
+      } else {
+        setFormError("Could not save the report.");
+      }
+    },
+  });
+
+  const transitionMutation = useMutation({
+    mutationFn: (target: "review" | "return" | "reopen") =>
+      api.post<DailyReportPayload>(`/reports/daily/${reportId}/${target}/`),
+    onSuccess: (payload) => {
+      setReportStatus(payload.report?.status ?? null);
+      setRows(payloadToRows(payload));
+      setFormError(null);
+      setNotice(
+        payload.report?.status === "reviewed"
+          ? "Report marked as reviewed."
+          : payload.report?.status === "returned"
+            ? "Report returned for correction."
+            : "Report reopened as draft.",
+      );
+      void queryClient.invalidateQueries({ queryKey: ["daily-reports"] });
+    },
+    onError: (err) => setFormError(err instanceof ApiError ? err.detail : "Transition failed."),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        <div className="h-20 animate-pulse rounded bg-[#eef1f4]" />
+        <div className="h-72 animate-pulse rounded bg-[#eef1f4]" />
+      </div>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <Panel>
+        <EmptyState
+          title="Could not open the entry sheet"
+          description={(error as Error)?.message}
+          action={
+            <Button type="button" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          }
+        />
+      </Panel>
+    );
+  }
+
+  const projectInfo = data.project ?? {
+    id: Number(projectId),
+    project_code: data.report?.project_code ?? "",
+    project_name: data.report?.project_name ?? "",
+    division_name: data.report?.division_name ?? "",
+    division_code: data.report?.division_code ?? "",
+  };
+
+  const busy = saveMutation.isPending || transitionMutation.isPending;
+
+  return (
+    <div className="space-y-4">
+      <Panel>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href={`/portal/projects/${projectInfo.id}`} className="text-[15px] font-semibold text-primary hover:underline">
+                {projectInfo.project_code}
+              </Link>
+              <span className="text-[15px] font-medium">{projectInfo.project_name}</span>
+              {reportStatus ? <StatusBadge status={reportStatus} /> : <span className="rounded-[3px] border border-border bg-[#f7f9fb] px-1.5 py-0.5 text-[11.5px]">New report</span>}
+            </div>
+            <p className="mt-1 text-[12.5px] text-muted-foreground">
+              {projectInfo.division_code ? `${projectInfo.division_name} (${projectInfo.division_code}) · ` : ""}
+              Reporting date <span className="num font-medium text-foreground">{formatDate(data.report?.reporting_date ?? data.reporting_date ?? date)}</span>
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/portal/reports/daily"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
+            >
+              <ArrowLeft className="size-3.5" /> All reports
+            </Link>
+            {editable ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
+                  disabled={busy}
+                  onClick={() => {
+                    setFormError(null);
+                    setPendingAction("save");
+                    saveMutation.mutate({ allowOver: false });
+                  }}
+                >
+                  <Save className="size-3.5" /> Save draft
+                </Button>
+                <Button
+                  type="button"
+                  className="h-8"
+                  disabled={busy}
+                  onClick={() => {
+                    setFormError(null);
+                    setPendingAction("submit");
+                    saveMutation.mutate({ allowOver: false, nextStatus: "submit" });
+                  }}
+                >
+                  <CheckCircle2 className="size-3.5" /> Save and submit
+                </Button>
+              </>
+            ) : null}
+            {reportStatus === "submitted" ? (
+              <>
+                <Button type="button" className="h-8" disabled={busy} onClick={() => transitionMutation.mutate("review")}>
+                  Mark reviewed
+                </Button>
+                <Button type="button" variant="outline" className="h-8" disabled={busy} onClick={() => transitionMutation.mutate("return")}>
+                  Return for correction
+                </Button>
+              </>
+            ) : null}
+            {reportStatus === "reviewed" ? (
+              <Button type="button" variant="outline" className="h-8" disabled={busy} onClick={() => transitionMutation.mutate("reopen")}>
+                Reopen as draft
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        {!editable && reportStatus ? (
+          <p className="mt-3 rounded-[3px] border border-[#d9e2ec] bg-[#f2f6fa] px-3 py-2 text-[12.5px] text-[#33506b]">
+            This report is <span className="font-medium">{reportStatus}</span> and read-only.
+            {reportStatus === "submitted" ? " A reviewer can mark it reviewed or return it for correction." : ""}
+            {reportStatus === "reviewed" ? " Reopen it as a draft to make changes." : ""}
+          </p>
+        ) : null}
+
+        {notice ? (
+          <p className="mt-3 rounded-[3px] border border-[#bfe3d2] bg-[#eaf7f1] px-3 py-2 text-[12.5px] text-[#1c6b4b]">
+            {notice}
+          </p>
+        ) : null}
+        {formError ? (
+          <p className="mt-3 rounded-[3px] border border-[#f0c9c4] bg-[#fbeae8] px-3 py-2 text-[12.5px] text-[#8f1d14]">
+            {formError}
+          </p>
+        ) : null}
+
+        <div className="mt-4 grid gap-3 border-t border-border pt-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Railway site supervisor" htmlFor="sup-rly">
+            <TextInput
+              id="sup-rly"
+              value={header.railway_site_supervisor}
+              disabled={!editable || busy}
+              onChange={(event) => {
+                setHeader((h) => ({ ...h, railway_site_supervisor: event.target.value }));
+                setDirty(true);
+              }}
+            />
+          </Field>
+          <Field label="Agency site supervisor" htmlFor="sup-agency">
+            <TextInput
+              id="sup-agency"
+              value={header.agency_site_supervisor}
+              disabled={!editable || busy}
+              onChange={(event) => {
+                setHeader((h) => ({ ...h, agency_site_supervisor: event.target.value }));
+                setDirty(true);
+              }}
+            />
+          </Field>
+          <Field label="General remarks" htmlFor="gen-remarks">
+            <TextInput
+              id="gen-remarks"
+              value={header.general_remarks}
+              disabled={!editable || busy}
+              onChange={(event) => {
+                setHeader((h) => ({ ...h, general_remarks: event.target.value }));
+                setDirty(true);
+              }}
+            />
+          </Field>
+          <Field label="Constraints / issues" htmlFor="constraints">
+            <TextInput
+              id="constraints"
+              value={header.constraints}
+              disabled={!editable || busy}
+              onChange={(event) => {
+                setHeader((h) => ({ ...h, constraints: event.target.value }));
+                setDirty(true);
+              }}
+            />
+          </Field>
+        </div>
+      </Panel>
+
+      {/* Live summary strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
+          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Activities entered
+          </div>
+          <div className="mt-0.5 text-[21px] font-semibold num">
+            {totals.enteredCount}
+            <span className="text-[13px] font-normal text-muted-foreground"> / {totals.total}</span>
+          </div>
+        </div>
+        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
+          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Total manpower today
+          </div>
+          <div className="mt-0.5 text-[21px] font-semibold num">{formatNumber(totals.manpower)}</div>
+        </div>
+        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
+          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Rows over-completed
+          </div>
+          <div className={`mt-0.5 text-[21px] font-semibold num ${totals.overCount > 0 ? "text-[#b42318]" : ""}`}>
+            {totals.overCount}
+          </div>
+        </div>
+        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
+          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Unsaved changes
+          </div>
+          <div className="mt-0.5 text-[21px] font-semibold">{dirty ? "Yes" : "No"}</div>
+        </div>
+      </div>
+
+      {/* Spreadsheet-style entry grid */}
+      <Panel
+        title="Activity entry sheet"
+        description="Enter today's completed quantity, manpower and remarks. Cumulative, remaining and completion update live."
+        flush
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1180px] border-collapse text-[12.5px]">
+            <thead>
+              <tr className="border-b border-border bg-[#f7f9fb] text-[11px] uppercase tracking-[0.03em] text-muted-foreground">
+                <th className="px-3 py-2 pl-4 text-left font-medium">Activity</th>
+                <th className="px-3 py-2 text-left font-medium">Unit</th>
+                <th className="px-3 py-2 text-right font-medium">Total scope</th>
+                <th className="px-3 py-2 text-right font-medium">Opening</th>
+                <th className="px-3 py-2 text-right font-medium">Before today</th>
+                <th className="px-3 py-2 text-right font-medium">Today entered</th>
+                <th className="px-3 py-2 text-right font-medium">Manpower</th>
+                <th className="px-3 py-2 text-right font-medium">Cumulative</th>
+                <th className="px-3 py-2 text-right font-medium">Remaining</th>
+                <th className="px-3 py-2 text-right font-medium">Completion</th>
+                <th className="px-3 py-2 pr-4 text-left font-medium">Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={11}>
+                    <EmptyState
+                      title="No active activities for this project"
+                      description="Add measurable activities on the project page before recording progress."
+                      action={
+                        <Link href={`/portal/projects/${projectId}`} className="h-8 inline-flex items-center rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground">
+                          Open project
+                        </Link>
+                      }
+                    />
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row) => {
+                  const math = rowMath(row);
+                  return (
+                    <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#fafbfc]">
+                      <td className="px-3 py-2 pl-4 align-top">
+                        <div className="font-medium">{row.activity_name}</div>
+                        <div className="text-[11.5px] text-muted-foreground">
+                          {row.activity_code}
+                          {row.target_date ? ` · target ${formatDate(row.target_date).slice(0, 10)}` : ""}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 align-top text-muted-foreground">{row.unit_symbol}</td>
+                      <td className="px-3 py-2 text-right align-top num">{formatNumber(row.total_quantity)}</td>
+                      <td className="px-3 py-2 text-right align-top num text-muted-foreground">{formatNumber(row.opening_completed)}</td>
+                      <td className="px-3 py-2 text-right align-top num text-muted-foreground">{formatNumber(row.previously_completed)}</td>
+                      <td className="px-3 py-2 align-top">
+                        <input
+                          type="number"
+                          step="0.001"
+                          min="0"
+                          inputMode="decimal"
+                          aria-label={`Quantity entered for ${row.activity_name}`}
+                          value={row.quantity}
+                          disabled={!editable || busy}
+                          onChange={(event) => updateRow(row.activity_id, { quantity: event.target.value })}
+                          className="h-7 w-24 rounded-[3px] border border-input bg-white px-2 text-right text-[12.5px] num focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:bg-[#f2f4f6]"
+                        />
+                      </td>
+                      <td className="px-3 py-2 align-top">
+                        <input
+                          type="number"
+                          step="1"
+                          min="0"
+                          inputMode="numeric"
+                          aria-label={`Manpower for ${row.activity_name}`}
+                          value={row.manpower}
+                          disabled={!editable || busy}
+                          onChange={(event) => updateRow(row.activity_id, { manpower: event.target.value })}
+                          className="h-7 w-16 rounded-[3px] border border-input bg-white px-2 text-right text-[12.5px] num focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:bg-[#f2f4f6]"
+                        />
+                      </td>
+                      <td className="px-3 py-2 text-right align-top num font-medium">{formatNumber(math.cumulative)}</td>
+                      <td className={`px-3 py-2 text-right align-top num ${math.remaining < 0 ? "text-[#b42318]" : "text-muted-foreground"}`}>
+                        {formatNumber(math.remaining)}
+                      </td>
+                      <td className="w-32 px-3 py-2 align-top">
+                        <ProgressBar value={math.percent} showLabel />
+                      </td>
+                      <td className="px-3 py-2 pr-4 align-top">
+                        <input
+                          type="text"
+                          aria-label={`Remarks for ${row.activity_name}`}
+                          value={row.remarks}
+                          disabled={!editable || busy}
+                          maxLength={500}
+                          placeholder="—"
+                          onChange={(event) => updateRow(row.activity_id, { remarks: event.target.value })}
+                          className="h-7 w-full min-w-36 rounded-[3px] border border-input bg-white px-2 text-[12.5px] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:bg-[#f2f4f6]"
+                        />
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-[11.5px] text-muted-foreground">
+          <span>
+            Blank rows are ignored. Quantities are never summed across different units of measurement.
+          </span>
+          <span>
+            {dirty ? "Unsaved changes — use Save draft." : reportId ? `Report #${reportId} saved.` : "No report saved yet."}
+          </span>
+        </div>
+      </Panel>
+
+      {/* Over-completion confirmation */}
+      <Dialog open={overCompletion !== null} onOpenChange={(open) => !open && setOverCompletion(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="size-4 text-[#a66a15]" />
+              Confirm over-completion
+            </DialogTitle>
+            <DialogDescription>
+              Reported quantity exceeds the planned scope for one or more activities. Review the
+              figures, then confirm to save anyway (this is allowed and recorded).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-64 overflow-y-auto rounded-[3px] border border-border">
+            <table className="w-full text-[12.5px]">
+              <thead>
+                <tr className="border-b border-border bg-[#f7f9fb] text-[11px] uppercase text-muted-foreground">
+                  <th className="px-3 py-1.5 text-left font-medium">Activity</th>
+                  <th className="px-3 py-1.5 text-right font-medium">Planned</th>
+                  <th className="px-3 py-1.5 text-right font-medium">Reported</th>
+                  <th className="px-3 py-1.5 text-right font-medium">Excess</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(overCompletion ?? []).map((item) => (
+                  <tr key={item.activity_id} className="border-b border-[#eef1f4] last:border-0">
+                    <td className="px-3 py-1.5">{item.activity_code}</td>
+                    <td className="px-3 py-1.5 text-right num">
+                      {formatNumber(item.planned)} {item.unit}
+                    </td>
+                    <td className="px-3 py-1.5 text-right num">
+                      {formatNumber(item.cumulative)} {item.unit}
+                    </td>
+                    <td className="px-3 py-1.5 text-right num text-[#b42318]">
+                      +{formatNumber(item.excess)} {item.unit}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOverCompletion(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={saveMutation.isPending}
+              onClick={() =>
+                saveMutation.mutate({
+                  allowOver: true,
+                  nextStatus: pendingAction === "submit" ? "submit" : undefined,
+                })
+              }
+            >
+              {saveMutation.isPending ? "Saving…" : "Confirm and save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function EntryPageInner() {
+  const searchParams = useSearchParams();
+  const project = searchParams.get("project");
+  const date = searchParams.get("date") || todayIso();
+
+  return (
+    <div>
+      <PageHeader
+        breadcrumbs={
+          <Breadcrumbs
+            items={[
+              { label: "Management Portal", href: "/portal/dashboard" },
+              { label: "Daily Progress Reports", href: "/portal/reports/daily" },
+              { label: project ? "Record Daily Progress" : "Select project" },
+            ]}
+          />
+        }
+        title="Record Daily Progress"
+        subtitle="Spreadsheet-style entry sheet with live cumulative, remaining and completion calculations"
+      />
+      {project ? <EntrySheet projectId={project} date={date} /> : <EntryPicker />}
+    </div>
+  );
+}
+
+export default function DailyEntryPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="space-y-3">
+          <div className="h-16 animate-pulse rounded bg-[#eef1f4]" />
+          <div className="h-64 animate-pulse rounded bg-[#eef1f4]" />
+        </div>
+      }
+    >
+      <EntryPageInner />
+    </React.Suspense>
+  );
+}

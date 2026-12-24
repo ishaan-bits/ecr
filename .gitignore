@@ -1,0 +1,39 @@
+# --- OS / editor ---
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# --- Python / Django backend ---
+backend/.venv/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/db.sqlite3
+backend/db.sqlite3-journal
+backend/.env
+backend/staticfiles/
+*.log
+
+# --- Node / Next.js frontend ---
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+npm-debug.log*
+
+# --- Test / tool artifacts ---
+.playwright-mcp/
+coverage/
+htmlcov/
+.pytest_cache/
+
+# --- Seeded source workbook (not available in this workspace) ---
+DPR*.xlsx
+*.xlsx
+!frontend/public/**/*.xlsx
+
+# --- Local secrets ---
+.env
+.env.*
+!.env.example
+!backend/.env.example
