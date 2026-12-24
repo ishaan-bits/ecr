@@ -42,7 +42,11 @@ echo "==> Backend: applying migrations"
 
 echo "==> Backend: seeding demonstration data and employee accounts"
 .venv/bin/python manage.py seed_demo
-.venv/bin/python manage.py seed_demo_users
+# Common demo password for the synthetic accounts; shown on the login page in
+# development. Override locally with ECR_DEMO_PASSWORD if desired.
+DEMO_PASSWORD="${ECR_DEMO_PASSWORD:-EcrDemo2026!}"
+.venv/bin/python manage.py seed_demo_users --password "$DEMO_PASSWORD"
+echo "    demo password: $DEMO_PASSWORD (shown on the sign-in page in development)"
 
 echo "==> Backend: running checks"
 .venv/bin/python manage.py check

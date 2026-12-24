@@ -45,6 +45,8 @@ employee-records/
 .env.*
 !.env.example
 !backend/.env.example
+# committed development-only demo password (public synthetic demo accounts)
+!frontend/.env.development
 
 # Local database backups (never commit)
 .backups/

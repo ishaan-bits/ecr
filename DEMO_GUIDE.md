@@ -2,7 +2,7 @@
 
 From the repository root run `./scripts/setup.sh` for first-time setup, then `./scripts/dev.sh`. For an existing database, stop writes and back it up privately before running migrations. Do not use the destructive reset option. Open <http://localhost:3000>. The initial screen is employee sign-in.
 
-In a **private terminal**, run `less backend/.demo_credentials` and press `q` when done. Never project, copy into documentation or commit this file. The development-only `seed_demo_users` command writes newly created credentials once, with owner-only permissions. Re-running the command does not recover passwords. See [Authentication](docs/AUTHENTICATION.md) for resets.
+**Sign-in password: `EcrDemo2026!`** — the login page shows it and offers a *Use password* button; clicking any demo account below fills both fields. This is a shared password for synthetic demo accounts in a public repository; never use it for real employees. `scripts/setup.sh` seeds the same password (override with `ECR_DEMO_PASSWORD`), and `backend/.demo_credentials` (owner-only, gitignored) records what each account received. See [Authentication](docs/AUTHENTICATION.md) for resets.
 
 | Username | Illustrative designation / role | Assignment |
 | --- | --- | --- |
