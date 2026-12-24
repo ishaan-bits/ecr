@@ -3,8 +3,16 @@ from datetime import timedelta
 
 from django.utils import timezone
 from rest_framework.decorators import api_view
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
+from apps.accounts import access
+from apps.accounts.permissions import (
+    DASHBOARD_VIEW_DIVISION,
+    DASHBOARD_VIEW_ZONE,
+    PROJECTS_VIEW,
+    AUDIT_VIEW, DPR_VIEW, MANPOWER_VIEW, ACTIVITIES_VIEW,
+)
 from apps.core.progress import (
     CONTRIBUTING_STATUSES,
     activity_stats_batch,
@@ -19,6 +27,7 @@ from apps.reporting.models import DailyProgressReport
 
 
 def project_dashboard(project, request):
+    access.require(request, ACTIVITIES_VIEW, project=project)
     activities = list(project.activities.select_related("unit", "project").all())
     stats_map = activity_stats_batch(activities)
     indicative = None
@@ -39,7 +48,8 @@ def project_dashboard(project, request):
 
     today = timezone.localdate()
     recent_reports = []
-    for report in project.daily_reports.select_related("submitted_by", "contractor").order_by(
+    profile = access.profile_of(request.user)
+    for report in access.filter_reports(project.daily_reports.all(), profile).select_related("submitted_by", "contractor").prefetch_related('entries').order_by(
         "-reporting_date"
     )[:8]:
         recent_reports.append(
@@ -99,7 +109,7 @@ def project_dashboard(project, request):
             "created_at": entry.created_at.isoformat(),
         }
         for entry in project.audit_entries.order_by("-created_at")[:20]
-    ]
+    ] if access.can(profile, AUDIT_VIEW, project=project) else []
 
     return {
         "project": ProjectSerializer(project, context={"request": request}).data,
@@ -111,12 +121,27 @@ def project_dashboard(project, request):
         "upcoming_activities": upcoming[:8],
         "delayed_activities": delayed[:8],
         "history": history,
-        "manpower": services._manpower_for_projects([project]),
+        "manpower": services._manpower_for_projects([project] if access.can(profile, MANPOWER_VIEW, project=project) else []),
     }
+
+
+def _scoped_projects(request, code=PROJECTS_VIEW):
+    """All non-cancelled projects the caller may see for ``code``."""
+    qs = Project.objects.select_related("division", "contractor").exclude(status="cancelled")
+    ids = access.visible_project_ids(access.profile_of(request.user), code)
+    if ids is None:
+        return qs
+    if not ids:
+        return qs.none()
+    return qs.filter(id__in=ids)
 
 
 @api_view(["GET"])
 def headquarters_dashboard(request):
+    # Zone-wide oversight: division-scoped staff never reach this payload.
+    access.require(request, DASHBOARD_VIEW_ZONE)
+    access.require(request, PROJECTS_VIEW)
+    access.require(request, DPR_VIEW)
     params = {
         "division_ids": _split_ids(request.query_params.get("division")),
         "category": request.query_params.get("category") or None,
@@ -139,16 +164,28 @@ def _split_ids(raw):
 
 @api_view(["GET"])
 def division_list(request):
-    divisions = OrganisationUnit.objects.filter(
-        unit_type="division", is_active=True
-    ).order_by("order", "name")
-    projects = list(Project.objects.select_related("division").all())
+    profile = access.profile_of(request.user)
+    ids = access.visible_project_ids(profile, PROJECTS_VIEW)
+    projects = list(_scoped_projects(request))
+    div_ids = access.visible_division_ids(profile, PROJECTS_VIEW)
+    if div_ids is None:
+        divisions = list(
+            OrganisationUnit.objects.filter(unit_type="division", is_active=True).order_by(
+                "order", "name"
+            )
+        )
+    else:
+        divisions = list(
+            OrganisationUnit.objects.filter(
+                unit_type="division", is_active=True, id__in=div_ids
+            ).order_by("order", "name")
+        )
     bundle = services.build_project_bundle(projects)
-    rows = services._division_rows(projects, bundle, list(divisions))
+    rows = services._division_rows(projects, bundle, divisions)
     hq_unit = OrganisationUnit.objects.filter(unit_type="headquarters", is_active=True).first()
     hq_projects = [p for p in projects if hq_unit and p.division_id == hq_unit.id]
     hq_row = None
-    if hq_unit is not None:
+    if hq_unit is not None and (ids is None or hq_projects):
         progress_values = [
             bundle["progress_map"].get(p.id)
             for p in hq_projects
@@ -175,13 +212,18 @@ def division_list(request):
         payload.append({**row, "unit_type": "division"})
     if hq_row:
         payload.append(hq_row)
-    return Response({"divisions": payload})
+    # Real divisions only (the HQ card is NOT a sixth division).
+    return Response({"divisions": payload, "division_count": len(rows)})
 
 
 @api_view(["GET"])
 def division_detail(request, pk):
     division = _get_division(pk)
-    projects = list(Project.objects.filter(division=division).select_related("division"))
+    if not access.can_access_division(
+        access.profile_of(request.user), division.id, PROJECTS_VIEW
+    ):
+        raise NotFound("Division not found.")
+    projects = list(_scoped_projects(request).filter(division=division))
     bundle = services.build_project_bundle(projects)
     row = services._division_rows(projects, bundle, [division])[0]
     return Response({**row, "description": division.description, "unit_type": "division"})
@@ -190,10 +232,16 @@ def division_detail(request, pk):
 @api_view(["GET"])
 def division_dashboard(request, pk):
     division = _get_division(pk)
+    if not access.can_access_division(
+        access.profile_of(request.user), division.id, DASHBOARD_VIEW_DIVISION
+    ):
+        raise NotFound("Division not found.")
     params = {
         "category": request.query_params.get("category") or None,
         "status": request.query_params.get("status") or None,
     }
+    for code in (PROJECTS_VIEW, DPR_VIEW, MANPOWER_VIEW, ACTIVITIES_VIEW):
+        access.require(request, code, division_id=division.id)
     return Response(services.division_dashboard(division, params))
 
 
@@ -209,12 +257,7 @@ def _get_division(pk):
 @api_view(["GET"])
 def deadlines(request):
     """Overdue and upcoming targets, derived purely from stored dates."""
-    from apps.accounts.roles import scope_of
-
-    projects = Project.objects.select_related("division").exclude(status="cancelled")
-    scope = scope_of(request)
-    if scope is not None:
-        projects = projects.filter(division_id=scope)
+    projects = _scoped_projects(request)
     division = request.query_params.get("division")
     if division:
         projects = projects.filter(division_id=division)
@@ -314,16 +357,15 @@ def deadlines(request):
 
 @api_view(["GET"])
 def manpower(request):
-    from apps.accounts.roles import scope_of
-
-    projects = Project.objects.select_related("division")
-    scope = scope_of(request)
-    if scope is not None:
-        projects = projects.filter(division_id=scope)
+    access.require_any(request, MANPOWER_VIEW)
+    projects = _scoped_projects(request, MANPOWER_VIEW)
     division = request.query_params.get("division")
     if division:
         projects = projects.filter(division_id=division)
-    days = int(request.query_params.get("days") or 14)
+    try:
+        days = int(request.query_params.get("days") or 14)
+    except ValueError:
+        days = 14
     days = max(1, min(days, 90))
     projects = list(projects)
 
@@ -390,6 +432,7 @@ def manpower(request):
 
 @api_view(["GET"])
 def activity_history(request):
+    access.require_any(request, AUDIT_VIEW)
     qs = AuditEntry.objects.select_related("project").order_by("-created_at")
     project = request.query_params.get("project")
     if project:
@@ -397,11 +440,14 @@ def activity_history(request):
     entity_type = request.query_params.get("entity_type")
     if entity_type:
         qs = qs.filter(entity_type=entity_type)
-    from apps.accounts.roles import scope_of
-
-    scope = scope_of(request)
-    if scope is not None:
-        qs = qs.filter(project__division_id=scope)
+    profile = access.profile_of(request.user)
+    ids = access.visible_project_ids(profile, AUDIT_VIEW)
+    if not access.can(profile, 'users.view'):
+        qs = qs.exclude(project_id=None)
+    if not access.can_any(profile, PROJECTS_VIEW):
+        qs = qs.filter(project_id=None)
+    if ids is not None:
+        qs = qs.filter(project_id__in=ids)
     try:
         limit = int(request.query_params.get("limit") or 50)
     except ValueError:
@@ -424,32 +470,82 @@ def activity_history(request):
     return Response({"results": rows, "count": len(rows)})
 
 
+# ---------------------------------------------------------------------------
+# Session dashboard helpers
+# ---------------------------------------------------------------------------
 @api_view(["GET"])
-def user_directory(request):
-    """Demonstration user directory used by the Users and Roles screen."""
-    from django.contrib.auth import get_user_model
-
-    from apps.accounts.roles import ROLE_LABELS
-    from apps.organisation.models import EmployeeProfile
-    from apps.organisation.serializers import EmployeeProfileSerializer
-
-    profiles = list(
-        EmployeeProfile.objects.select_related("designation", "unit", "user").filter(
-            is_active=True
-        )
+def dashboard_me(request):
+    """Lightweight dashboard resolver payload for the signed-in session."""
+    from apps.accounts.views import (
+        _division_of,
+        _unit_payload,
+        _workspace_and_destination,
+        resolve_active_assignment,
     )
-    rows = EmployeeProfileSerializer(profiles, many=True).data
-    usernames = {
-        user.id: user.username
-        for user in get_user_model().objects.filter(is_active=True)
-    }
-    for row, profile in zip(rows, profiles):
-        row["role_label"] = ROLE_LABELS.get(row["role"], row["role"])
-        row["username"] = usernames.get(profile.user_id) if profile.user_id else None
+
+    profile = access.profile_of(request.user)
+    assignment = resolve_active_assignment(request, profile)
+    workspace, destination = _workspace_and_destination(profile, assignment)
+    division = _division_of(profile)
+    permissions = sorted(access.effective_codes(assignment))
     return Response(
         {
-            "results": rows,
-            "roles": [{"value": v, "label": l} for v, l in ROLE_LABELS.items()],
-            "demo_password_hint": "demo123",
+            "workspace": workspace,
+            "destination": destination,
+            "division": _unit_payload(division),
+            "assignment": None
+            if assignment is None
+            else {
+                "id": assignment.id,
+                "role": assignment.role.code,
+                "role_name": assignment.role.name,
+                "scope_type": assignment.scope_type,
+                "unit": _unit_payload(assignment.unit),
+                'project': {'id': assignment.project_id, 'project_code': assignment.project.project_code,
+                            'project_name': assignment.project.project_name} if assignment.project_id else None,
+            },
+            "permissions": permissions,
+        }
+    )
+
+
+@api_view(["GET"])
+def pending_actions(request):
+    """Counts of workflow items awaiting the signed-in user's action."""
+    from apps.accounts.permissions import DPR_APPROVE, DPR_SUBMIT, DPR_VERIFY
+
+    profile = access.profile_of(request.user)
+    user = request.user
+
+    def _count_for(code, qs):
+        return access.filter_reports(qs, profile, code).count()
+
+    base = access.filter_reports(DailyProgressReport.objects.all(), profile)
+    own_drafts = access.filter_reports(base, profile, DPR_SUBMIT).filter(
+        submitted_by=user, status__in=("draft", "returned")
+    )
+    to_submit = own_drafts.count()
+
+    awaiting_verification = _count_for(
+        DPR_VERIFY,
+        base.filter(status="submitted").exclude(submitted_by=user),
+    )
+    awaiting_approval = _count_for(
+        DPR_APPROVE,
+        base.filter(status="reviewed").exclude(submitted_by=user),
+    )
+    projects = list(_scoped_projects(request))
+    expectation = services._report_expectation(projects, None)
+    todays_status = dict(base.filter(reporting_date=timezone.localdate()).values_list('project_id', 'status'))
+    return Response(
+        {
+            'today': timezone.localdate(),
+            'today_status': todays_status,
+            'returned': own_drafts.filter(status='returned').count(),
+            'expectation': expectation,
+            "to_submit": to_submit,
+            "awaiting_verification": awaiting_verification,
+            "awaiting_approval": awaiting_approval,
+            "total": to_submit + awaiting_verification + awaiting_approval,
         }
     )

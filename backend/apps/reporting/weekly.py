@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+import re
 from decimal import Decimal
 from io import BytesIO
 
@@ -23,6 +24,8 @@ from apps.projects.models import Project
 def build_weekly_report(project: Project, start: date, end: date) -> dict:
     if end < start:
         raise ValueError("Reporting period end date must not be before the start date.")
+    if (end - start).days >= 366:
+        raise ValueError('Choose a reporting period of at most 366 days.')
     dates = dates_between(start, end)
     activities = list(
         project.activities.select_related("unit").filter(is_active=True).order_by(
@@ -227,6 +230,11 @@ def export_weekly_excel(payload: dict, filename: str | None = None) -> HttpRespo
         italic=True, size=9, color="64748B"
     )
 
+    # All workbook cells are static values, including user-entered labels.
+    for row in ws.rows:
+        for cell in row:
+            if cell.data_type == 'f':
+                cell.data_type = 's'
     stream = BytesIO()
     wb.save(stream)
     stream.seek(0)
@@ -235,5 +243,6 @@ def export_weekly_excel(payload: dict, filename: str | None = None) -> HttpRespo
         stream.getvalue(),
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
+    name = re.sub(r'[^a-zA-Z0-9_.-]', '_', name)
     response["Content-Disposition"] = f'attachment; filename="{name}"'
     return response

@@ -30,10 +30,25 @@ htmlcov/
 # --- Seeded source workbook (not available in this workspace) ---
 DPR*.xlsx
 *.xlsx
-!frontend/public/**/*.xlsx
+*.xls
+*.xlsm
+*.sqlite3*
+*.bak
+*.tsbuildinfo
+*.credentials
+private/
+confidential/
+employee-records/
 
 # --- Local secrets ---
 .env
 .env.*
 !.env.example
 !backend/.env.example
+
+# Local database backups (never commit)
+.backups/
+
+# Demonstration credentials (local only)
+backend/.demo_credentials
+backend/.demo_credentials.*

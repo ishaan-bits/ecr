@@ -237,12 +237,11 @@ def _upcoming_deadlines(projects: list, bundle: dict, days: int = 45, limit: int
     return rows[:limit]
 
 
-def _recent_reports(scope_divisions: Optional[list], limit: int = 8) -> list:
+def _recent_reports(projects, limit: int = 8) -> list:
     qs = DailyProgressReport.objects.select_related(
         "project", "project__division", "submitted_by", "contractor"
     ).order_by("-reporting_date", "-updated_at")
-    if scope_divisions:
-        qs = qs.filter(project__division_id__in=scope_divisions)
+    qs = qs.filter(project_id__in=[p.pk for p in projects]).prefetch_related('entries')
     rows = []
     for report in qs[:limit]:
         rows.append(
@@ -289,7 +288,7 @@ def headquarters_dashboard(params: dict) -> dict:
         "status_distribution": _status_distribution(projects),
         "attention": _attention_rows(projects, bundle),
         "upcoming_deadlines": _upcoming_deadlines(projects, bundle),
-        "recent_reports": _recent_reports(division_ids),
+        "recent_reports": _recent_reports(projects),
         "filters": {
             "division": division_ids,
             "category": params.get("category"),
@@ -336,7 +335,7 @@ def division_dashboard(division, params: dict) -> dict:
         "projects": [
             _project_row(p, bundle) for p in sorted(projects, key=lambda x: x.project_code)
         ],
-        "recent_reports": _recent_reports([division.id], limit=8),
+        "recent_reports": _recent_reports(projects, limit=8),
         "upcoming_deadlines": upcoming,
         "delayed_activities": delayed_activities,
         "manpower_summary": _manpower_for_projects(projects),

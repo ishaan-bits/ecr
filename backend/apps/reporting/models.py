@@ -6,11 +6,17 @@ from apps.core.models import DemoTaggedModel, TimeStampedModel
 REPORT_STATUSES = [
     ("draft", "Draft"),
     ("submitted", "Submitted"),
-    ("reviewed", "Reviewed"),
+    ("reviewed", "Verified"),
+    ("approved", "Approved"),
     ("returned", "Returned for Correction"),
 ]
 
 EDITABLE_REPORT_STATUSES = ("draft", "returned")
+
+# Statuses that represent finalised progress for calculation purposes.
+# (documented in docs/ASSUMPTIONS.md: submitted, verified and approved all
+# contribute exactly once each; drafts and returns never do.)
+FINALISED_REPORT_STATUSES = ("submitted", "reviewed", "approved")
 
 
 class DailyProgressReport(DemoTaggedModel, TimeStampedModel):
@@ -38,9 +44,11 @@ class DailyProgressReport(DemoTaggedModel, TimeStampedModel):
     constraints = models.TextField(blank=True, default="")
     status = models.CharField(max_length=20, choices=REPORT_STATUSES, default="draft")
     submitted_at = models.DateTimeField(null=True, blank=True)
+    reviewer_remark = models.CharField(max_length=400, blank=True, default='')
 
     class Meta:
         ordering = ["-reporting_date", "id"]
+        indexes = [models.Index(fields=['status', 'reporting_date'])]
         constraints = [
             models.UniqueConstraint(
                 fields=["project", "reporting_date"],

@@ -8,7 +8,7 @@ Methodology (demonstration level, not an approved railway methodology):
 * Cumulative completed = opening completed quantity
   + sum of eligible daily progress entries recorded after the opening
   balance reference date.
-* Only reports with status "submitted" or "reviewed" contribute to
+* Only reports with status "submitted", "reviewed" or "approved" contribute to
   consolidated totals. Draft and returned reports do not.
 * Remaining = planned quantity - cumulative completed (may be negative when
   a site has reported more than the planned scope; that is surfaced as an
@@ -30,7 +30,11 @@ from typing import Iterable, Optional
 from django.db.models import F, Prefetch, Q, Sum
 from django.utils import timezone
 
-CONTRIBUTING_STATUSES = ("submitted", "reviewed")
+# Statuses whose entries count towards cumulative progress. Drafts and
+# returned-for-correction reports never contribute. "approved" was added
+# with the verification workflow; it contributes exactly like "reviewed"
+# (a report is only ever in ONE status, so nothing is double counted).
+CONTRIBUTING_STATUSES = ("submitted", "reviewed", "approved")
 ONE_HUNDRED = Decimal("100")
 
 

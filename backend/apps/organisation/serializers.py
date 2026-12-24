@@ -38,6 +38,14 @@ class DesignationSerializer(serializers.ModelSerializer):
 
 
 class EmployeeProfileSerializer(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        row = super().to_representation(instance)
+        ids = self.context.get('employee_ids', getattr(self.context.get('view'), 'employee_ids', None))
+        for key in ('admin_manager', 'functional_manager'):
+            if ids is not None and row[key] not in ids:
+                row[key] = row[key + '_name'] = None
+        return row
+
     designation_name = serializers.CharField(source="designation.name", read_only=True, default=None)
     designation_abbreviation = serializers.CharField(
         source="designation.abbreviation", read_only=True, default=None

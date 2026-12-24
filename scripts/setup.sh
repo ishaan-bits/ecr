@@ -40,8 +40,9 @@ fi
 echo "==> Backend: applying migrations"
 .venv/bin/python manage.py migrate --noinput
 
-echo "==> Backend: seeding demonstration data (idempotent, use --reset to start clean)"
+echo "==> Backend: seeding demonstration data and employee accounts"
 .venv/bin/python manage.py seed_demo
+.venv/bin/python manage.py seed_demo_users
 
 echo "==> Backend: running checks"
 .venv/bin/python manage.py check

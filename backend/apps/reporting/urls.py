@@ -8,6 +8,7 @@ urlpatterns = [
     path("reports/daily/<int:pk>/", views.daily_report_detail, name="daily-report-detail"),
     path("reports/daily/<int:pk>/submit/", views.daily_report_transition, {"target": "submit"}, name="daily-report-submit"),
     path("reports/daily/<int:pk>/review/", views.daily_report_transition, {"target": "review"}, name="daily-report-review"),
+    path("reports/daily/<int:pk>/approve/", views.daily_report_transition, {"target": "approve"}, name="daily-report-approve"),
     path("reports/daily/<int:pk>/return/", views.daily_report_transition, {"target": "return"}, name="daily-report-return"),
     path("reports/daily/<int:pk>/reopen/", views.daily_report_transition, {"target": "reopen"}, name="daily-report-reopen"),
     path("reports/weekly/", views.weekly_report, name="weekly-report"),

@@ -7,20 +7,13 @@ def actor_label(request):
     if user is not None and user.is_authenticated:
         profile = getattr(user, "employee_profile", None)
         if profile is not None:
-            return profile.display_name
+            return f'{user.username} [{profile.unit_id or "—"}] · {profile.display_name}'[:150]
         return user.get_full_name() or user.username
-    return "Demonstration user (anonymous)"
+    return "Anonymous"
 
 
 def log_audit(request, *, project=None, entity_type="", entity_id="", action="", summary=""):
-    try:
-        AuditEntry.objects.create(
-            project=project,
-            entity_type=entity_type,
-            entity_id=str(entity_id or ""),
-            action=action,
-            summary=summary[:500],
-            actor=actor_label(request),
-        )
-    except Exception:  # pragma: no cover - history must never break a request
-        return None
+    return AuditEntry.objects.create(
+        project=project, entity_type=entity_type, entity_id=str(entity_id or ""),
+        action=action, summary=' '.join(summary.split())[:500], actor=actor_label(request),
+    )

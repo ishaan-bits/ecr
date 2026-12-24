@@ -35,7 +35,6 @@ from apps.reporting.models import (
     ReportTemplate,
 )
 
-DEMO_PASSWORD = "demo123"
 RNG = random.Random(20251122)
 
 
@@ -82,7 +81,7 @@ class Command(BaseCommand):
             self.apply_abs_special(today)
 
         self.stdout.write(self.style.SUCCESS("Demonstration data seeded successfully."))
-        self.stdout.write("Demo accounts use the password: demo123")
+        self.stdout.write('Run seed_demo_users to create sign-in accounts.')
 
     def reset_demo_data(self):
         DailyProgressEntry.objects.filter(report__project__is_demo_data=True).delete()
@@ -253,10 +252,10 @@ class Command(BaseCommand):
         for username, display_name, role, designation, unit_code in DEMO_USERS:
             user, created = User.objects.get_or_create(
                 username=username,
-                defaults={"is_active": True, "is_staff": role == "system_admin"},
+                defaults={"is_active": False, "is_staff": False},
             )
             if created:
-                user.set_password(DEMO_PASSWORD)
+                user.set_unusable_password()
                 user.save()
             designation_obj = Designation.objects.filter(abbreviation=designation).first()
             unit = OrganisationUnit.objects.filter(code=unit_code).first()

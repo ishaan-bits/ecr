@@ -72,7 +72,14 @@ class EmployeeProfile(TimeStampedModel):
     )
     display_name = models.CharField(max_length=150)
     employee_code = models.CharField(max_length=50, blank=True, default="")
-    role = models.CharField(max_length=32, choices=ROLE_CHOICES, default="viewer")
+    email = models.EmailField(blank=True, default="", help_text="Official e-mail, optional.")
+    phone = models.CharField(max_length=30, blank=True, default="")
+    role = models.CharField(
+        max_length=32,
+        choices=ROLE_CHOICES,
+        default="viewer",
+        help_text="Primary role code; kept in sync with the primary role assignment.",
+    )
     designation = models.ForeignKey(
         Designation,
         null=True,
@@ -86,6 +93,15 @@ class EmployeeProfile(TimeStampedModel):
         blank=True,
         on_delete=models.SET_NULL,
         related_name="employees",
+        help_text="Primary organisational unit (headquarters or division).",
+    )
+    section = models.ForeignKey(
+        OrganisationUnit,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="section_employees",
+        help_text="Section, when assigned.",
     )
     admin_manager = models.ForeignKey(
         "self",
@@ -101,10 +117,19 @@ class EmployeeProfile(TimeStampedModel):
         on_delete=models.SET_NULL,
         related_name="functional_reports",
     )
+    must_change_password = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["display_name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee_code"],
+                condition=~models.Q(employee_code=""),
+                name="unique_employee_code_when_present",
+            ),
+        ]
+        indexes = [models.Index(fields=["employee_code"])]
 
     def __str__(self):
         return self.display_name

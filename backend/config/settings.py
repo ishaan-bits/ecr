@@ -19,10 +19,14 @@ SECRET_KEY = os.environ.get(
 )
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() in ("1", "true", "yes")
+if not DEBUG and (not SECRET_KEY or SECRET_KEY.startswith('dev-only-')):
+    raise RuntimeError('Configure DJANGO_SECRET_KEY before disabling debug mode.')
 
 ALLOWED_HOSTS = [
     h.strip()
-    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    for h in os.environ.get(
+        "DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,localhost:3000,127.0.0.1:3000"
+    ).split(",")
     if h.strip()
 ]
 
@@ -51,6 +55,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.core.permissions.private_api_responses",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -101,7 +106,7 @@ else:
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
@@ -121,11 +126,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # ---------------------------------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.TokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
-        "apps.core.permissions.DemoAwareDefaultPermission",
+        "apps.core.permissions.SessionRequiredPermission",
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 25,
@@ -134,6 +138,29 @@ REST_FRAMEWORK = {
     "DATE_FORMAT": "%Y-%m-%d",
     "COERCE_DECIMAL_TO_STRING": False,
 }
+
+# ---------------------------------------------------------------------------
+# Session authentication (browser cookies, HttpOnly) and CSRF.
+# The Next.js dev server proxies /api/* to this app, so the browser sees a
+# single origin; CSRF trusted origins cover direct access as well.
+# ---------------------------------------------------------------------------
+SESSION_COOKIE_AGE = int(os.environ.get("SESSION_COOKIE_AGE_SECONDS", 43200))  # 12 hours
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_SAVE_EVERY_REQUEST = True  # sliding expiry while the user is active
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_HTTPONLY = False  # frontend reads the cookie to send X-CSRFToken
+CSRF_USE_SESSIONS = False
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get(
+        "CSRF_TRUSTED_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000",
+    ).split(",")
+    if o.strip()
+]
 
 # ---------------------------------------------------------------------------
 # CORS - only the local frontend origin during development.
@@ -147,17 +174,15 @@ CORS_ALLOW_CREDENTIALS = True
 # ---------------------------------------------------------------------------
 # Application behaviour flags
 # ---------------------------------------------------------------------------
-# DEMO_MODE allows unauthenticated read-only access so officers can explore
-# the prototype without signing in. Writes always require authentication.
-DEMO_MODE = os.environ.get("DEMO_MODE", "true").lower() in ("1", "true", "yes")
+# DEMO_MODE only controls whether demonstration metadata (seed flags) is
+# surfaced. It no longer grants anonymous access: every operational endpoint
+# requires an authenticated employee session.
+DEMO_MODE = os.environ.get("DEMO_MODE", "false").lower() in ("1", "true", "yes")
 
-# Development-only demonstration feature: allows switching between seeded
-# demo accounts. Must be disabled for any real deployment.
-DEMO_ROLE_SWITCHING = os.environ.get("DEMO_ROLE_SWITCHING", "true").lower() in (
-    "1",
-    "true",
-    "yes",
-)
+# Legacy flag: the unrestricted demonstration role switcher has been removed
+# from the application. The setting is kept only so older .env files remain
+# valid and are reported as disabled.
+DEMO_ROLE_SWITCHING = False
 
 LOGGING = {
     "version": 1,

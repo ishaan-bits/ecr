@@ -1,6 +1,8 @@
 """API smoke tests covering the core demonstration workflow."""
 from datetime import timedelta
 from decimal import Decimal
+import secrets
+from apps.accounts.models import UserRoleAssignment, ApplicationRole
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -44,8 +46,9 @@ class ApiSmokeTests(TestCase):
             status="in_progress",
         )
         designation = Designation.objects.create(name="Junior Engineer", abbreviation="JE")
+        cls.password = secrets.token_urlsafe(18)
         cls.user = get_user_model().objects.create_user(
-            username="field.test", password="demo123"
+            username="field.test", password=cls.password
         )
         EmployeeProfile.objects.create(
             user=cls.user,
@@ -55,7 +58,7 @@ class ApiSmokeTests(TestCase):
             unit=cls.division,
         )
         cls.viewer = get_user_model().objects.create_user(
-            username="viewer.test", password="demo123"
+            username="viewer.test"
         )
         EmployeeProfile.objects.create(
             user=cls.viewer,
@@ -63,8 +66,35 @@ class ApiSmokeTests(TestCase):
             role="viewer",
             unit=cls.headquarters,
         )
+        cls.divisional = get_user_model().objects.create_user(
+            username="div.test"
+        )
+        EmployeeProfile.objects.create(
+            user=cls.divisional,
+            display_name="Divisional Head (Test)",
+            role="divisional_head",
+            designation=designation,
+            unit=cls.division,
+        )
+        cls.hq = get_user_model().objects.create_user(
+            username="hq.test"
+        )
+        EmployeeProfile.objects.create(
+            user=cls.hq,
+            display_name="Headquarters Officer (Test)",
+            role="hq_officer",
+            unit=cls.headquarters,
+        )
+
+        for user, scope in [(cls.hq, 'zone'), (cls.viewer, 'zone'), (cls.divisional, 'division'), (cls.user, 'project')]:
+            profile = user.employee_profile
+            UserRoleAssignment.objects.create(profile=profile, role=ApplicationRole.objects.get(code=profile.role),
+                                              scope_type=scope, unit=profile.unit, project=cls.project if scope == 'project' else None)
 
     def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()  # login throttle counters are process-wide
         self.client = APIClient()
 
     def test_health(self):
@@ -73,18 +103,25 @@ class ApiSmokeTests(TestCase):
         self.assertEqual(response.json()["status"], "ok")
 
     def test_settings_options(self):
+        self.client.force_authenticate(user=self.viewer)
         response = self.client.get("/api/v1/settings/options/")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertTrue(any(c["value"] == "ABS" for c in data["project_categories"]))
         self.assertTrue(any(u["code"] == "KM" for u in data["units_of_measure"]))
 
+    def test_settings_options_requires_authentication(self):
+        response = self.client.get("/api/v1/settings/options/")
+        self.assertEqual(response.status_code, 401)
+
     def test_organisation_hierarchy(self):
+        self.client.force_authenticate(user=self.viewer)
         response = self.client.get("/api/v1/organisation/hierarchy/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("roots", response.json())
 
     def test_project_list_and_detail(self):
+        self.client.force_authenticate(user=self.user)
         response = self.client.get("/api/v1/projects/")
         self.assertEqual(response.status_code, 200)
         data = response.json()
@@ -95,6 +132,10 @@ class ApiSmokeTests(TestCase):
         detail = self.client.get(f"/api/v1/projects/{self.project.id}/")
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.json()["project_code"], "API-001")
+
+    def test_project_list_requires_authentication(self):
+        response = self.client.get("/api/v1/projects/")
+        self.assertEqual(response.status_code, 401)
 
     def test_project_create_requires_authentication(self):
         payload = {
@@ -108,7 +149,7 @@ class ApiSmokeTests(TestCase):
         self.assertIn(response.status_code, (401, 403))
 
     def test_project_create_and_update_authenticated(self):
-        self.client.force_authenticate(user=self.user)
+        self.client.force_authenticate(user=self.divisional)
         payload = {
             "project_code": "API-002",
             "project_name": "New Project",
@@ -126,6 +167,17 @@ class ApiSmokeTests(TestCase):
         self.assertEqual(patch.status_code, 200)
         self.assertEqual(patch.json()["status"], "in_progress")
 
+    def test_field_engineer_cannot_create_projects(self):
+        self.client.force_authenticate(user=self.user)
+        payload = {
+            "project_code": "API-004",
+            "project_name": "Blocked",
+            "category": "OTHER",
+            "division": self.division.id,
+        }
+        response = self.client.post("/api/v1/projects/", payload, format="json")
+        self.assertEqual(response.status_code, 403)
+
     def test_viewer_cannot_write(self):
         self.client.force_authenticate(user=self.viewer)
         payload = {
@@ -138,6 +190,7 @@ class ApiSmokeTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_daily_report_prepare_save_submit_flow(self):
+        self.client.force_authenticate(user=self.user)
         url = f"/api/v1/reports/daily/prepare/?project={self.project.id}&date={self.today.isoformat()}"
         prepared = self.client.get(url)
         self.assertEqual(prepared.status_code, 200)
@@ -146,7 +199,6 @@ class ApiSmokeTests(TestCase):
         self.assertEqual(len(payload["rows"]), 1)
         self.assertEqual(payload["rows"][0]["previously_completed"], 40.0)
 
-        self.client.force_authenticate(user=self.user)
         create = self.client.post(
             "/api/v1/reports/daily/",
             {
@@ -228,7 +280,7 @@ class ApiSmokeTests(TestCase):
 
     def test_submit_requires_at_least_one_quantity(self):
         report = DailyProgressReport.objects.create(
-            project=self.project, reporting_date=self.today, status="draft"
+            project=self.project, reporting_date=self.today, status="draft", submitted_by=self.user
         )
         self.client.force_authenticate(user=self.user)
         response = self.client.post(f"/api/v1/reports/daily/{report.id}/submit/")
@@ -236,6 +288,7 @@ class ApiSmokeTests(TestCase):
         self.assertEqual(response.json()["error"], "empty_report")
 
     def test_weekly_report_and_excel_export(self):
+        self.client.force_authenticate(user=self.divisional)
         day = self.today - timedelta(days=2)
         report = DailyProgressReport.objects.create(
             project=self.project, reporting_date=day, status="submitted"
@@ -267,29 +320,48 @@ class ApiSmokeTests(TestCase):
         self.assertTrue(len(export.content) > 1000)
 
     def test_headquarters_dashboard(self):
+        self.client.force_authenticate(user=self.hq)
         response = self.client.get("/api/v1/dashboard/headquarters/")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["metrics"]["total_projects"], 1)
         self.assertEqual(len(data["divisions"]), 1)
 
+    def test_headquarters_dashboard_requires_zone_scope(self):
+        self.client.force_authenticate(user=self.divisional)
+        response = self.client.get("/api/v1/dashboard/headquarters/")
+        self.assertEqual(response.status_code, 403)
+
     def test_division_endpoints(self):
+        self.client.force_authenticate(user=self.viewer)
         listing = self.client.get("/api/v1/divisions/")
         self.assertEqual(listing.status_code, 200)
         codes = [row["code"] for row in listing.json()["divisions"]]
         self.assertIn("SEE", codes)
+        self.assertEqual(listing.json()["division_count"], len(codes) - 1)  # HQ row is not a division
 
         dashboard = self.client.get(f"/api/v1/divisions/{self.division.id}/dashboard/")
         self.assertEqual(dashboard.status_code, 200)
         self.assertEqual(dashboard.json()["metrics"]["total_projects"], 1)
 
+    def test_division_detail_is_404_out_of_scope(self):
+        other = OrganisationUnit.objects.create(
+            name="Other Division", code="OTH", unit_type="division"
+        )
+        self.client.force_authenticate(user=self.user)  # field engineer scoped to SEE
+        detail = self.client.get(f"/api/v1/divisions/{other.id}/")
+        self.assertEqual(detail.status_code, 404)
+        dashboard = self.client.get(f"/api/v1/divisions/{other.id}/dashboard/")
+        self.assertEqual(dashboard.status_code, 404)
+
     def test_deadlines_endpoint(self):
+        self.client.force_authenticate(user=self.viewer)
         response = self.client.get("/api/v1/monitoring/deadlines/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("counts", response.json())
 
     def test_activity_crud(self):
-        self.client.force_authenticate(user=self.user)
+        self.client.force_authenticate(user=self.divisional)
         payload = {
             "activity_code": "A2",
             "activity_name": "Trenching",
@@ -314,12 +386,31 @@ class ApiSmokeTests(TestCase):
 
     def test_login_and_me(self):
         response = self.client.post(
-            "/api/v1/auth/login/", {"username": "field.test", "password": "demo123"}, format="json"
+            "/api/v1/auth/login/", {"username": "field.test", "password": self.password}, format="json"
         )
         self.assertEqual(response.status_code, 200)
-        self.assertIn("token", response.json())
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {response.json()['token']}")
+        data = response.json()
+        self.assertTrue(data["authenticated"])
+        self.assertEqual(data["role"], "field_engineer")
+        # Session cookie is established; /auth/me/ reflects the same identity.
         me = self.client.get("/api/v1/auth/me/")
         self.assertEqual(me.status_code, 200)
         self.assertTrue(me.json()["authenticated"])
         self.assertEqual(me.json()["role"], "field_engineer")
+
+    def test_login_rejects_bad_credentials(self):
+        response = self.client.post(
+            "/api/v1/auth/login/", {"username": "field.test", "password": "wrong"}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "invalid_credentials")
+
+    def test_logout_clears_session(self):
+        self.client.post(
+            "/api/v1/auth/login/", {"username": "field.test", "password": self.password}, format="json"
+        )
+        self.assertEqual(self.client.get("/api/v1/auth/me/").json()["authenticated"], True)
+        self.client.post("/api/v1/auth/logout/")
+        me = self.client.get("/api/v1/auth/me/")
+        self.assertEqual(me.status_code, 200)
+        self.assertFalse(me.json()["authenticated"])

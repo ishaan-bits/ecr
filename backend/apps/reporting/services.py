@@ -217,7 +217,7 @@ def save_report(
                 "submitted_at": submitted_at,
             },
         )
-        if not created and report.status not in EDITABLE_REPORT_STATUSES:
+        if not created:
             raise ReportValidationError(
                 f"A report for this date already exists with status '{report.get_status_display()}'."
             )
@@ -280,6 +280,7 @@ def report_payload(report: DailyProgressReport) -> dict:
             "reporting_date": report.reporting_date.isoformat(),
             "status": report.status,
             "status_label": report.get_status_display(),
+            'reviewer_remark': report.reviewer_remark,
             "railway_site_supervisor": report.railway_site_supervisor,
             "agency_site_supervisor": report.agency_site_supervisor,
             "contractor": report.contractor_id,

@@ -16,7 +16,6 @@ from apps.organisation.models import UNIT_TYPES
 
 
 @api_view(["GET"])
-@permission_classes([AllowAny])
 def options(request):
     """Configuration options used by frontend filters and forms.
 
@@ -47,7 +46,7 @@ def options(request):
                 for u in UnitOfMeasure.objects.filter(is_active=True).order_by("order", "code")
             ],
             "demo_mode": settings.DEMO_MODE,
-            "demo_role_switching": settings.DEMO_ROLE_SWITCHING,
+            "demo_role_switching": False,
         }
     )
 
@@ -57,7 +56,6 @@ def options(request):
 def health(request):
     from django.db import connection
 
-    from apps.projects.models import Project
 
     try:
         connection.ensure_connection()
@@ -70,6 +68,5 @@ def health(request):
             "service": "ecr-st-management-api",
             "database": database,
             "demo_mode": settings.DEMO_MODE,
-            "project_count": Project.objects.count(),
         }
     )

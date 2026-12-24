@@ -5,10 +5,19 @@ from django.db.models import Count, Q, Prefetch
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from apps.accounts.roles import ROLE_VIEWER, WRITE_ROLES, role_of, scope_of
+from apps.accounts import access
+from apps.accounts.permissions import (
+    ACTIVITIES_CREATE,
+    ACTIVITIES_EDIT,
+    ACTIVITIES_VIEW,
+    PROJECTS_ARCHIVE,
+    PROJECTS_CREATE,
+    PROJECTS_EDIT,
+    PROJECTS_VIEW,
+)
 from apps.core.progress import activity_stats, project_indicative_progress
 from apps.organisation.models import OrganisationUnit
 from apps.projects.audit import log_audit
@@ -21,15 +30,13 @@ from apps.projects.serializers import (
 from apps.projects import services
 
 
-def require_write(request):
-    role = role_of(request)
-    if role is None or role == ROLE_VIEWER:
-        raise PermissionDenied(
-            "Read-only demonstration access. Sign in with a demonstration account to modify records."
-        )
-    if not (request.user and request.user.is_authenticated):
-        raise PermissionDenied("Authentication required to modify records.")
-    return role
+def require_write(request, code=PROJECTS_EDIT, **kwargs):
+    """Raise PermissionDenied unless the caller holds ``code`` in scope.
+
+    Kept as a compatibility helper; new code should call
+    ``apps.accounts.access.require`` directly with explicit context.
+    """
+    access.require(request, code, **kwargs)
 
 
 def apply_project_context(queryset, request):
@@ -88,10 +95,14 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if ordering in allowed:
             qs = qs.order_by(ordering)
 
-        scope = scope_of(self.request)
-        if scope is not None:
-            qs = qs.filter(division_id=scope)
-        return qs
+        # Jurisdiction: scope the queryset BEFORE any aggregation or output.
+        profile = access.profile_of(self.request.user)
+        ids = access.visible_project_ids(profile, PROJECTS_VIEW)
+        if ids is None:
+            return qs
+        if not ids:
+            return qs.none()
+        return qs.filter(id__in=ids)
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -120,9 +131,15 @@ class ProjectViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
     def create(self, request, *args, **kwargs):
-        require_write(request)
+        division_id = request.data.get("division")
+        access.require(
+            request,
+            PROJECTS_CREATE,
+            division_id=int(division_id) if str(division_id or "").isdigit() else None,
+        )
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        self.validate_references(request, serializer.validated_data)
         with transaction.atomic():
             project = serializer.save()
             log_audit(
@@ -137,12 +154,29 @@ class ProjectViewSet(viewsets.ModelViewSet):
         out = self.get_serializer(project, context=self.get_serializer_context())
         return Response(out.data, status=status.HTTP_201_CREATED, headers=headers)
 
+    def validate_references(self, request, data, instance=None):
+        division = data.get('division') or instance.division
+        if instance and division != instance.division:
+            raise PermissionDenied('A project cannot be moved between divisions here.')
+        if not instance:
+            access.require(request, PROJECTS_CREATE, division_id=division.pk)
+        if instance and data.get('target_date', instance.target_date) != instance.target_date:
+            access.require(request, 'projects.update_deadline', project=instance)
+        officer, unit, contractor = (data.get(k) for k in ('responsible_officer','responsible_unit','contractor'))
+        if officer and officer.unit_id != division.pk and (not instance or officer != instance.responsible_officer):
+            raise ValidationError('Choose an officer in this division.')
+        if unit and unit.pk not in access.unit_ids(division):
+            raise ValidationError('Choose a unit in this division.')
+        if contractor and not contractor.projects.filter(division=division).exists():
+            raise ValidationError('Choose a contractor assigned to this division.')
+
     def update(self, request, *args, **kwargs):
-        require_write(request)
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
+        access.require(request, PROJECTS_EDIT, project=instance)
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
+        self.validate_references(request, serializer.validated_data, instance)
         with transaction.atomic():
             project = serializer.save()
             log_audit(
@@ -156,11 +190,26 @@ class ProjectViewSet(viewsets.ModelViewSet):
         out = self.get_serializer(project, context=self.get_serializer_context())
         return Response(out.data)
 
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        access.require(request, PROJECTS_ARCHIVE, project=instance)
+        log_audit(
+            request,
+            project=instance,
+            entity_type="project",
+            entity_id=instance.id,
+            action="archived",
+            summary=f"Project {instance.project_code} archived",
+        )
+        instance.status = 'cancelled'
+        instance.save(update_fields=['status', 'updated_at'])
+        return Response(status=204)
+
     @action(detail=True, methods=["get", "post"])
     def activities(self, request, pk=None):
         project = self.get_object()
         if request.method == "POST":
-            require_write(request)
+            access.require(request, ACTIVITIES_CREATE, project=project)
             data = request.data.copy()
             data["project"] = project.id
             serializer = ProjectActivitySerializer(data=data)
@@ -186,6 +235,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             return Response(out.data, status=status.HTTP_201_CREATED)
 
+        access.require(request, ACTIVITIES_VIEW, project=project)
         activities = project.activities.select_related("unit", "project").all()
         from apps.core.progress import activity_stats_batch
 
@@ -205,6 +255,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
 class ProjectActivityViewSet(viewsets.ModelViewSet):
     serializer_class = ProjectActivitySerializer
+    http_method_names = ['get', 'head', 'options', 'post', 'patch', 'put']
     pagination_class = None
 
     def get_queryset(self):
@@ -217,10 +268,13 @@ class ProjectActivityViewSet(viewsets.ModelViewSet):
         active = self.request.query_params.get("is_active")
         if active is not None:
             qs = qs.filter(is_active=active.lower() in ("1", "true", "yes"))
-        scope = scope_of(self.request)
-        if scope is not None:
-            qs = qs.filter(project__division_id=scope)
-        return qs
+        profile = access.profile_of(self.request.user)
+        ids = access.visible_project_ids(profile, ACTIVITIES_VIEW)
+        if ids is None:
+            return qs
+        if not ids:
+            return qs.none()
+        return qs.filter(project_id__in=ids)
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -232,14 +286,17 @@ class ProjectActivityViewSet(viewsets.ModelViewSet):
         return context
 
     def create(self, request, *args, **kwargs):
-        require_write(request)
         project_id = kwargs.get("project_pk") or request.data.get("project")
         if not project_id:
             raise ValidationError({"project": "A project is required."})
         try:
             project = Project.objects.get(pk=project_id)
-        except Project.DoesNotExist:
-            raise ValidationError({"project": "Project not found."})
+        except (Project.DoesNotExist, TypeError, ValueError):
+            raise NotFound('Project not found.')
+        if not access.can_view_project(access.profile_of(request.user), project):
+            # Out of jurisdiction: indistinguishable from a missing project.
+            raise NotFound("Project not found.")
+        access.require(request, ACTIVITIES_CREATE, project=project)
         data = request.data.copy()
         data["project"] = project.id
         serializer = self.get_serializer(data=data)
@@ -260,9 +317,11 @@ class ProjectActivityViewSet(viewsets.ModelViewSet):
         return Response(out.data, status=status.HTTP_201_CREATED)
 
     def update(self, request, *args, **kwargs):
-        require_write(request)
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
+        access.require(request, ACTIVITIES_EDIT, project=instance.project)
+        if str(request.data.get('project', instance.project_id)) != str(instance.project_id):
+            raise PermissionDenied('An activity cannot be moved to a different project.')
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
