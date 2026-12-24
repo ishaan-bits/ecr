@@ -18,11 +18,21 @@ function brandMark(size = "size-9", icon = "size-5") {
   );
 }
 
-/**
- * Institutional sign-in screen served at both ``/`` and ``/login``.
- * Credentials are checked server-side; no demonstration passwords or
- * one-click role shortcuts are shown here.
- */
+const demoPassword = process.env.NODE_ENV === "development" ? process.env.NEXT_PUBLIC_DEMO_PASSWORD : undefined;
+const demoAccounts = [
+  ["demo.je.see", "JE · Sonpur ABS"],
+  ["demo.je.dhn", "JE · Dhanbad OFC"],
+  ["demo.sse.see", "SSE · Sonpur ABS"],
+  ["demo.dste.see", "DSTE · Sonpur"],
+  ["demo.srdste.see", "Sr. DSTE · Sonpur"],
+  ["demo.srdste.dnr", "Sr. DSTE · Danapur"],
+  ["demo.pcste", "PCSTE · Headquarters"],
+  ["demo.hq", "Dy. CSTE · Headquarters"],
+  ["demo.viewer", "Viewer · Sonpur"],
+  ["demo.admin", "System administrator"],
+];
+
+/** Institutional sign-in screen served at both `/` and `/login`. */
 export function LoginScreen() {
   const router = useRouter();
   const { session, loading, expired, login } = useAuth();
@@ -30,6 +40,32 @@ export function LoginScreen() {
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+
+  const accountPicker = demoPassword && (
+    <section aria-label="Demo accounts" className="rounded-[5px] border border-[#33506b] bg-nav p-4 text-white">
+      <h2 className="text-[15px] font-semibold">Demo accounts</h2>
+      <p className="mb-3 mt-1 text-[12.5px] text-[#c3d0dc]">Select an account to fill in both sign-in fields.</p>
+      <div className="grid grid-cols-2 gap-2">
+        {demoAccounts.map(([name, role]) => (
+          <button
+            key={name}
+            type="button"
+            disabled={busy}
+            aria-pressed={username === name}
+            onClick={() => {
+              setUsername(name);
+              setPassword(demoPassword);
+              setError(null);
+            }}
+            className="rounded-[4px] border border-[#33506b] bg-[#1a3247] px-2.5 py-2 text-left hover:border-[#9ec6e8] focus-visible:outline-2 focus-visible:outline-white aria-pressed:border-[#9ec6e8] aria-pressed:bg-[#244967]"
+          >
+            <code className="block text-[12px] font-semibold sm:text-[13px]">{name}</code>
+            <span className="block text-[11.5px] text-[#c3d0dc]">{role}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 
   React.useEffect(() => {
     if (loading || !session?.authenticated) return;
@@ -58,7 +94,7 @@ export function LoginScreen() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       {/* Brand panel */}
-      <div className="relative hidden flex-col justify-between bg-nav px-10 py-8 lg:flex">
+      <div className="relative hidden flex-col justify-between gap-6 bg-nav px-10 py-8 lg:flex">
         <div>
           <Link href="/about" className="inline-flex items-center gap-2.5">
             {brandMark("size-9", "size-5")}
@@ -68,7 +104,7 @@ export function LoginScreen() {
             </span>
           </Link>
 
-          <div className="mt-14 max-w-md">
+          <div className={demoPassword ? "mt-7 max-w-md" : "mt-14 max-w-md"}>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7d92a6]">
               Signal &amp; Telecommunication Department
             </p>
@@ -83,7 +119,7 @@ export function LoginScreen() {
           </div>
         </div>
 
-        <div className="rounded-[4px] border border-[#2b445c] bg-[#1a3247] px-4 py-3.5">
+        {accountPicker || <div className="rounded-[4px] border border-[#2b445c] bg-[#1a3247] px-4 py-3.5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7d92a6]">
             Authorised access only
           </p>
@@ -92,7 +128,7 @@ export function LoginScreen() {
             identity. For account access or password assistance, contact your system
             administrator.
           </p>
-        </div>
+        </div>}
       </div>
 
       {/* Form panel */}
@@ -114,6 +150,14 @@ export function LoginScreen() {
           </p>
 
           <form className="mt-5 space-y-3.5" onSubmit={signIn}>
+            {demoPassword && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[#c7d7e6] bg-[#edf4fa] px-3 py-2.5 text-[13px] text-[#1c4f7a]">
+                <span>Demo password: <code className="select-all font-semibold">{demoPassword}</code></span>
+                <button type="button" onClick={() => setPassword(demoPassword)} className="font-medium underline underline-offset-2">
+                  Use password
+                </button>
+              </div>
+            )}
             {expired && <p role="status" className="text-sm text-amber-900">Your session has expired. Sign in again to continue.</p>}
             {error ? (
               <div
@@ -166,6 +210,8 @@ export function LoginScreen() {
               {busy ? "Signing in…" : "Sign in"}
             </Button>
           </form>
+
+          {accountPicker && <div className="mt-5 lg:hidden">{accountPicker}</div>}
 
           <div className="mt-6 flex items-start gap-2 rounded-[4px] border border-border bg-card p-3.5 text-[12px] leading-5 text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" strokeWidth={1.75} />
