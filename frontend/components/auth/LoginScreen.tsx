@@ -209,7 +209,7 @@ export function LoginScreen() {
             <Button
               type="submit"
               className="h-9 w-full"
-              disabled={loading || busy || !username || !password}
+              disabled={busy || !username || !password}
             >
               {busy ? "Signing in…" : "Sign in"}
             </Button>
