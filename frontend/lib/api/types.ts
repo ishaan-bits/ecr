@@ -563,3 +563,273 @@ export interface ProjectDashboard {
   }[];
   manpower: ManpowerSummary;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Excel import (upload → review → resolve → confirm)                          */
+/* -------------------------------------------------------------------------- */
+
+export type ExcelIssueSeverity = "error" | "warning" | "info";
+
+export interface ExcelIssue {
+  severity: ExcelIssueSeverity;
+  code: string;
+  message: string;
+  source_row: number | null;
+  cell: string | null;
+  activity: string | null;
+  row_id: string | null;
+  resolution: string | null;
+}
+
+export interface ExcelDayValue {
+  /** 1-based day number inside the reporting week. */
+  index: number;
+  date: string;
+  value: string | null;
+  reported: boolean;
+}
+
+export interface ExcelCandidate {
+  id: number;
+  activity_code: string;
+  activity_name: string;
+  unit_symbol: string;
+  score: number;
+}
+
+export type ExcelMatchStatus = "saved_mapping" | "exact" | "fuzzy" | "unmatched" | "manual";
+
+export interface ExcelRow {
+  row_id: string;
+  source_row: number | null;
+  serial: string | null;
+  description: string | null;
+  normalized_description: string;
+  unit_hint: string;
+  include: boolean;
+  duplicate_class: string;
+  duplicate_resolution: string;
+  duplicate_with_rows: number[];
+  total_scope: string | null;
+  scope_unresolved: boolean;
+  opening_cumulative: string | null;
+  tdc_date: string | null;
+  tdc_text: string;
+  remarks: string;
+  activity_id: number | null;
+  activity_code: string | null;
+  activity_name: string | null;
+  unit_symbol: string | null;
+  match_status: ExcelMatchStatus;
+  candidates: ExcelCandidate[];
+  unit_mismatch: boolean;
+  daily: ExcelDayValue[];
+  weekly_total: string;
+  calculated_cumulative: string;
+  calculated_balance: string;
+  status: "error" | "warning" | "ok";
+}
+
+export interface ExcelProjectRef {
+  id: number;
+  project_code: string;
+  project_name: string;
+  division: number;
+  division_name: string;
+  division_code: string;
+  section_name: string | null;
+}
+
+export interface ExcelBatch {
+  id: number;
+  status: string;
+  status_label: string;
+  filename: string;
+  worksheet: string;
+  fingerprint: string;
+  template_code: string;
+  template_version: string;
+  reporting_start: string | null;
+  reporting_end: string | null;
+  uploaded_at: string;
+  confirmed_at: string | null;
+  total_detected_rows: number;
+  imported_rows: number;
+  skipped_rows: number;
+  warning_count: number;
+  error_count: number;
+  linked_report_ids: number[];
+  uploaded_by: string;
+  project: number | null;
+}
+
+export interface ExcelPeriodDay {
+  index: number;
+  date: string;
+  column: string;
+  reported: boolean;
+  selected: boolean;
+}
+
+export interface ExcelPeriod {
+  start: string | null;
+  end: string | null;
+  reference_date: string | null;
+  previous_cumulative_date: string | null;
+  cumulative_header_date: string | null;
+  period_raw: string | null;
+  days: ExcelPeriodDay[];
+}
+
+export interface ExcelSummary {
+  activities: number;
+  activities_matched: number;
+  days_with_entries: number;
+  days_total: number;
+  days_selected: number;
+  manpower_categories: number;
+  additional_rows: number;
+  errors: number;
+  warnings: number;
+  info: number;
+}
+
+export type ExcelReconciliationStatus =
+  | "NEW"
+  | "UNCHANGED"
+  | "UPDATED"
+  | "CONFLICT"
+  | "MISSING_IN_UPLOAD"
+  | "DUPLICATE";
+
+export interface ExcelReconciliationItem {
+  activity_id: number;
+  activity_name: string;
+  date: string;
+  status: ExcelReconciliationStatus;
+  uploaded: string | null;
+  existing: string | null;
+  report_status: string | null;
+  source_row: number | null;
+  row_id: string | null;
+  action?: string;
+}
+
+export interface ExcelConflictOption {
+  key: string;
+  activity_name: string;
+  date: string;
+  existing: string | null;
+  uploaded: string | null;
+  report_status: string;
+}
+
+export interface ExcelManpowerRow {
+  label: string;
+  category: string;
+  values: (number | null)[];
+}
+
+export interface ExcelAgency {
+  fields: Record<string, string>;
+  parsed: Record<string, { name: string; phone: string }>;
+}
+
+export interface ExcelActivityCandidate {
+  id: number;
+  activity_code: string;
+  activity_name: string;
+  unit_symbol: string;
+  total_quantity: string;
+}
+
+export interface ExcelPreview {
+  batch: ExcelBatch;
+  template: {
+    code: string;
+    version: string;
+    worksheet: string;
+    title: string;
+    project_identifier: string;
+    filename: string;
+  };
+  project: ExcelProjectRef | null;
+  project_match_method: string;
+  project_candidates: (ExcelProjectRef & { score: number })[];
+  period: ExcelPeriod;
+  summary: ExcelSummary;
+  rows: ExcelRow[];
+  manpower: ExcelManpowerRow[];
+  agency: ExcelAgency;
+  issues: ExcelIssue[];
+  reconciliation: ExcelReconciliationItem[];
+  conflict_options: ExcelConflictOption[];
+  existing_reports: { date: string; status: string; status_label: string; entries: number }[];
+  activity_candidates: ExcelActivityCandidate[];
+  can_confirm: boolean;
+  can_initialize_opening: boolean;
+}
+
+export interface ExcelHistoryItem {
+  id: number;
+  status: string;
+  status_label: string;
+  filename: string;
+  worksheet: string;
+  project: ExcelProjectRef | null;
+  reporting_start: string | null;
+  reporting_end: string | null;
+  uploaded_by: string;
+  uploaded_at: string;
+  confirmed_at: string | null;
+  imported_rows: number;
+  warning_count: number;
+  error_count: number;
+  linked_report_count: number;
+}
+
+export interface ExcelLinkedReport {
+  id: number;
+  date: string;
+  status: string;
+  status_label: string;
+  created: boolean;
+  entries: number;
+}
+
+export interface ExcelConfirmResult {
+  batch: ExcelBatch;
+  already_imported: boolean;
+  reports: ExcelLinkedReport[];
+  imported_entries?: number;
+  skipped_entries?: number;
+}
+
+/** GET /reports/excel/<id>/ for imported or cancelled batches. */
+export interface ExcelReadonlyResult {
+  batch: ExcelBatch;
+  reports: ExcelLinkedReport[];
+  readonly: true;
+}
+
+/** Corrections accepted by PATCH /reports/excel/<id>/. */
+export interface ExcelCorrections {
+  project_id?: number | null;
+  selected_dates?: string[];
+  initialize_opening?: boolean;
+  conflict_resolutions?: Record<string, "keep_existing" | "">;
+  rows?: Record<
+    string,
+    {
+      include?: boolean;
+      duplicate_resolution?: "" | "use" | "ignore" | "map";
+      activity_id?: number | null;
+      total_scope?: string | null;
+      opening_cumulative?: string | null;
+      remarks?: string;
+      daily?: Record<string, string | number | null>;
+    }
+  >;
+  agency?: Record<string, string>;
+  manpower?: Record<string, Record<string, number | null>>;
+}

@@ -5,8 +5,9 @@ demonstration prototype.
 
 ## Source data
 
-1. **`DPR 22.11.2025.xlsx` was not available in this workspace.** The
-   workbook could not be opened, so:
+1. **The source workbook `DPR 22.11.2025.xlsx` is not committed.** It was
+   later supplied locally and used to build the Excel import template
+   (`abs_weekly_v1`, see [Excel Import](EXCEL_IMPORT.md)), but:
    - Seeded projects, activities, quantities and contractors are
      **synthetic demonstrations** loosely modelled on the departmental
      domain (ABS, EI, Kavach, OFC, telecom works).
@@ -15,8 +16,8 @@ demonstration prototype.
      total scope, opening, progress, manpower, remarks; weekly opening /
      daily columns / period total / cumulative / completion) rather than a
      pixel-perfect copy of the workbook.
-   - When the real workbook is supplied, `ReportTemplate`/`ReportField` are
-     the intended configuration points for the official layout.
+   - The import parser is validated against the real file; other layouts
+     are registered as additional templates rather than guessed.
 2. **All identities are synthetic.** No real officer names, employee codes
    or contractor contacts are stored. Demo accounts use obvious
    `*.demo` usernames.
@@ -85,5 +86,5 @@ demonstration prototype.
     the UI renders — no separate report code path.
 24. **Not in scope for the prototype:** real authentication provider/SSO,
     file attachments, e-signatures, notifications, offline/PWA data capture,
-    official DPR workbook import, multi-zonal tenancy, audit-grade
+    multi-zonal tenancy, audit-grade
     retention. See `docs/ROADMAP.md`.

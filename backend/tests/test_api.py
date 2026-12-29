@@ -289,7 +289,9 @@ class ApiSmokeTests(TestCase):
 
     def test_weekly_report_and_excel_export(self):
         self.client.force_authenticate(user=self.divisional)
-        day = self.today - timedelta(days=2)
+        start_date = self.today - timedelta(days=self.today.weekday())
+        # A day inside the queried week (the test must pass on any weekday).
+        day = start_date + timedelta(days=min(2, self.today.weekday()))
         report = DailyProgressReport.objects.create(
             project=self.project, reporting_date=day, status="submitted"
         )

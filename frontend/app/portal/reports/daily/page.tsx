@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ClipboardList } from "lucide-react";
+import { ArrowRight, ClipboardList, FileSpreadsheet } from "lucide-react";
 import { api } from "@/lib/api/client";
 import type { DailyReportListItem, Option } from "@/lib/api/types";
 import { useDivisions, useOptions } from "@/lib/hooks";
@@ -86,6 +86,16 @@ function ReportList() {
               <ClipboardList className="size-4" />
               Record Daily Progress
             </button>}
+            {can("excel_import.upload") && (
+              <button
+                type="button"
+                onClick={() => router.push("/portal/reports/excel")}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
+              >
+                <FileSpreadsheet className="size-4" />
+                Upload Excel
+              </button>
+            )}
           </>
         }
       />

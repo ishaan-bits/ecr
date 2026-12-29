@@ -113,6 +113,25 @@ to the project, **over-completion blocked unless
 | GET | `/reports/weekly/export/` | same query params; streams an `.xlsx` workbook (`Content-Disposition: attachment`) built from the same calculation |
 | GET | `/reports/templates/` | registered report templates |
 
+## Excel import — `/reports/excel/`
+
+Upload the departmental `.xlsx` workbook → review the extraction → correct →
+confirm. Full detail (workbook layout, issue codes, corrections payload):
+[Excel Import](EXCEL_IMPORT.md).
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/reports/excel/preview/` | multipart `file` (+ optional `project_id`) → **201** preview payload; nothing written |
+| GET | `/reports/excel/` | import history (`?limit=` ≤ 200): own uploads + scoped batches |
+| GET | `/reports/excel/<id>/` | live preview, or `{batch, reports, readonly:true}` after import/cancel |
+| PATCH | `/reports/excel/<id>/` | corrections payload (rows, days, conflicts, agency, manpower) → re-validated preview |
+| POST | `/reports/excel/<id>/confirm/` | `{initialize_opening?, allow_over_completion?, submit?}` → creates draft reports; idempotent |
+| DELETE | `/reports/excel/<id>/` | cancel a batch that was never confirmed (owner only) |
+
+Errors: `404 project_not_found` for out-of-jurisdiction projects (indistinguishable
+from missing), `400` with `{error, detail, fields.issues}` otherwise. Confirm
+stays blocked while error-level issues remain.
+
 ## Roles and scope
 
 See [Role matrix](ROLE_MATRIX.md) and [Access control](ACCESS_CONTROL.md).

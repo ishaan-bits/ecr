@@ -112,6 +112,14 @@ function WeeklyPageInner() {
         subtitle="Consolidates daily entries for any period, with opening balance, daily columns, totals and completion"
         actions={
           <>
+            {can("excel_import.upload") && (
+              <Link
+                href="/portal/reports/excel"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
+              >
+                <FileSpreadsheet className="size-3.5" /> Upload Excel
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => void refetch()}

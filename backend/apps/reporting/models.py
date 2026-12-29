@@ -45,6 +45,10 @@ class DailyProgressReport(DemoTaggedModel, TimeStampedModel):
     status = models.CharField(max_length=20, choices=REPORT_STATUSES, default="draft")
     submitted_at = models.DateTimeField(null=True, blank=True)
     reviewer_remark = models.CharField(max_length=400, blank=True, default='')
+    # Date-level manpower snapshot (Excel import and future manual capture).
+    # Stored once per report, never duplicated across activity entries.
+    # Entries: [{"category": str, "label": str, "value": int|null}, ...]
+    manpower_categories = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["-reporting_date", "id"]
@@ -148,3 +152,98 @@ class ReportField(TimeStampedModel):
 
     def __str__(self):
         return f"{self.template.code}.{self.field_key}"
+
+
+IMPORT_BATCH_STATUSES = [
+    ("uploaded", "Uploaded"),
+    ("awaiting_review", "Awaiting Review"),
+    ("validation_failed", "Validation Failed"),
+    ("imported", "Imported"),
+    ("cancelled", "Cancelled"),
+    ("expired", "Expired"),
+]
+
+
+class ExcelImportBatch(TimeStampedModel):
+    """One uploaded Excel workbook and its extracted preview state.
+
+    The preview payload is transient, bounded, server-held state for the
+    review/confirm round trip. The original workbook is never retained:
+    only its SHA-256 fingerprint and the normalised extract are stored.
+    """
+
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="excel_import_batches",
+    )
+    project = models.ForeignKey(
+        "projects.Project",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="excel_import_batches",
+    )
+    original_filename = models.CharField(max_length=255)
+    worksheet_name = models.CharField(max_length=120, blank=True, default="")
+    fingerprint = models.CharField(max_length=64, db_index=True)
+    template_code = models.CharField(max_length=40, default="")
+    template_version = models.CharField(max_length=20, default="")
+    reporting_start = models.DateField(null=True, blank=True)
+    reporting_end = models.DateField(null=True, blank=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=24, choices=IMPORT_BATCH_STATUSES, default="uploaded")
+    total_detected_rows = models.PositiveIntegerField(default=0)
+    imported_rows = models.PositiveIntegerField(default=0)
+    skipped_rows = models.PositiveIntegerField(default=0)
+    warning_count = models.PositiveIntegerField(default=0)
+    error_count = models.PositiveIntegerField(default=0)
+    # Normalised extract + corrections + resolutions (JSON, bounded).
+    payload = models.JSONField(default=dict, blank=True)
+    # Report ids created or updated by a confirmed import.
+    linked_report_ids = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+        indexes = [models.Index(fields=["uploaded_by", "status"])]
+
+    def __str__(self):
+        return f"Excel import #{self.pk} {self.original_filename} ({self.status})"
+
+
+class ExcelActivityMapping(TimeStampedModel):
+    """Confirmed workbook-activity -> project-activity mapping.
+
+    Scoped to a project so future uploads of the same template reuse the
+    employee's earlier confirmation instead of asking again.
+    """
+
+    project = models.ForeignKey(
+        "projects.Project", on_delete=models.CASCADE, related_name="excel_activity_mappings"
+    )
+    activity = models.ForeignKey(
+        "projects.ProjectActivity", on_delete=models.CASCADE, related_name="excel_mappings"
+    )
+    # Normalised source description (lowercased, whitespace collapsed).
+    source_key = models.CharField(max_length=255)
+    source_label = models.CharField(max_length=255, blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="excel_activity_mappings",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project", "source_key"],
+                name="unique_excel_mapping_project_source",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.project_id}: {self.source_key} -> {self.activity_id}"

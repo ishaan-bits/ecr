@@ -32,6 +32,7 @@ DPR*.xlsx
 *.xlsx
 *.xls
 *.xlsm
+reference_templates/
 *.sqlite3*
 *.bak
 *.tsbuildinfo

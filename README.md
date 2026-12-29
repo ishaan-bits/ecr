@@ -6,7 +6,8 @@ Telecommunication (S&T) Department, East Central Railway**.
 This repository contains a working proof-of-concept built for an internal
 demonstration: a Django/DRF backend with SQLite, a Next.js 15 frontend,
 seeded demonstration data, automatic progress calculations, daily progress
-entry, weekly reports with Excel export, and role-based access.
+entry, weekly reports with Excel export, Excel workbook import with
+auto-extraction and validation, and role-based access.
 
 > **Status:** demonstration prototype. Not an officially commissioned or
 > production-approved railway application. All data is synthetic.
@@ -49,7 +50,7 @@ npm run dev
 | --- | --- |
 | Overview | Landing page, Headquarters dashboard, division list, division dashboard, organisational hierarchy |
 | Projects | All projects (filter/sort/create), project detail with tabs (overview, activities, daily progress, weekly reports, history), add/edit activities |
-| Reporting | Daily progress list, spreadsheet-style daily entry sheet (draft → submit → review workflow, over-completion confirmation), weekly report matrix + Excel export |
+| Reporting | Daily progress list, spreadsheet-style daily entry sheet (draft → submit → review workflow, over-completion confirmation), weekly report matrix + Excel export, Excel workbook import (`/portal/reports/excel`: upload → auto-extract → review/correct → confirm) |
 | Monitoring | Deadlines and delays, manpower trend (chart), activity history (audit trail) |
 | Administration | Employee accounts, scoped assignments, transfers, password resets, audit history, permission matrix and settings |
 
@@ -110,12 +111,14 @@ DEMO_GUIDE.md            step-by-step demonstration script
 | `docs/ARCHITECTURE.md` | Stack, request flow, progress engine, permissions |
 | `docs/DATA_MODEL.md` | Entities, fields, relationships |
 | `docs/API.md` | Endpoint reference |
+| `docs/EXCEL_IMPORT.md` | Excel workbook import: format, flow, permissions, validation |
 | `docs/ASSUMPTIONS.md` | Design decisions, unavailable source workbook |
 | `docs/ROADMAP.md` | From prototype to production |
 
 ## Notes
 
-- The source workbook `DPR 22.11.2025.xlsx` was **not available** in this
-  workspace; seeded data and report layouts are demonstration approximations
+- The departmental source workbook (`DPR 22.11.2025.xlsx`) is **not
+  committed**; the Excel import template was validated against a local copy
+  and seeded data/report layouts remain demonstration approximations
   (see `docs/ASSUMPTIONS.md`).
 - `DEMO_MODE` affects metadata only. Protected endpoints always require employee sessions and valid assignments.

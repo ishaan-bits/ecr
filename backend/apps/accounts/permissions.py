@@ -54,6 +54,14 @@ WEEKLY_GENERATE = "weekly.generate"
 WEEKLY_REVIEW = "weekly.review"
 WEEKLY_EXPORT = "weekly.export"
 
+# --- Excel import ----------------------------------------------------------
+EXCEL_IMPORT_UPLOAD = "excel_import.upload"
+EXCEL_IMPORT_PREVIEW = "excel_import.preview"
+EXCEL_IMPORT_CONFIRM = "excel_import.confirm"
+EXCEL_IMPORT_INITIALIZE_OPENING = "excel_import.initialize_opening_balance"
+EXCEL_IMPORT_VIEW_OWN_HISTORY = "excel_import.view_own_history"
+EXCEL_IMPORT_VIEW_SCOPED_HISTORY = "excel_import.view_scoped_history"
+
 # --- Contractors -----------------------------------------------------------
 CONTRACTORS_VIEW = "contractors.view"
 CONTRACTORS_CREATE = "contractors.create"
@@ -114,6 +122,12 @@ PERMISSION_LABELS: dict[str, str] = {
     WEEKLY_GENERATE: "Generate weekly reports",
     WEEKLY_REVIEW: "Review weekly reports",
     WEEKLY_EXPORT: "Export weekly reports",
+    EXCEL_IMPORT_UPLOAD: "Upload Excel progress workbooks",
+    EXCEL_IMPORT_PREVIEW: "Preview Excel workbook extracts",
+    EXCEL_IMPORT_CONFIRM: "Confirm Excel imports",
+    EXCEL_IMPORT_INITIALIZE_OPENING: "Initialize opening balances from an Excel import",
+    EXCEL_IMPORT_VIEW_OWN_HISTORY: "View own Excel import history",
+    EXCEL_IMPORT_VIEW_SCOPED_HISTORY: "View Excel import history in jurisdiction",
     CONTRACTORS_VIEW: "View contractors",
     CONTRACTORS_CREATE: "Create contractors",
     CONTRACTORS_EDIT: "Edit contractors",
@@ -183,6 +197,14 @@ PERMISSION_MODULES: list[tuple[str, list[str]]] = [
         DPR_EXPORT,
     ]),
     ("Weekly Reports", [WEEKLY_VIEW, WEEKLY_GENERATE, WEEKLY_EXPORT]),
+    ("Excel Import", [
+        EXCEL_IMPORT_UPLOAD,
+        EXCEL_IMPORT_PREVIEW,
+        EXCEL_IMPORT_CONFIRM,
+        EXCEL_IMPORT_INITIALIZE_OPENING,
+        EXCEL_IMPORT_VIEW_OWN_HISTORY,
+        EXCEL_IMPORT_VIEW_SCOPED_HISTORY,
+    ]),
     ("Manpower", [MANPOWER_VIEW, MANPOWER_RECORD]),
     ("Contractors", [CONTRACTORS_VIEW, CONTRACTORS_CREATE, CONTRACTORS_EDIT]),
     ("Employees", [USERS_VIEW, USERS_CREATE, USERS_EDIT, USERS_DEACTIVATE, USERS_RESET_PASSWORD]),
@@ -221,6 +243,7 @@ DEFAULT_ROLES: dict[str, tuple[str, str, list[str]]] = {
             WEEKLY_VIEW,
             WEEKLY_GENERATE,
             WEEKLY_EXPORT,
+            EXCEL_IMPORT_VIEW_SCOPED_HISTORY,
             MANPOWER_VIEW,
             CONTRACTORS_VIEW,
             AUDIT_VIEW,
@@ -244,6 +267,7 @@ DEFAULT_ROLES: dict[str, tuple[str, str, list[str]]] = {
             WEEKLY_VIEW,
             WEEKLY_GENERATE,
             WEEKLY_EXPORT,
+            EXCEL_IMPORT_VIEW_SCOPED_HISTORY,
             MANPOWER_VIEW,
             CONTRACTORS_VIEW,
         ],
@@ -272,6 +296,7 @@ DEFAULT_ROLES: dict[str, tuple[str, str, list[str]]] = {
             WEEKLY_VIEW,
             WEEKLY_GENERATE,
             WEEKLY_EXPORT,
+            EXCEL_IMPORT_VIEW_SCOPED_HISTORY,
             MANPOWER_VIEW,
             CONTRACTORS_VIEW,
             AUDIT_VIEW,
@@ -294,6 +319,7 @@ DEFAULT_ROLES: dict[str, tuple[str, str, list[str]]] = {
             WEEKLY_VIEW,
             WEEKLY_GENERATE,
             WEEKLY_EXPORT,
+            EXCEL_IMPORT_VIEW_SCOPED_HISTORY,
             MANPOWER_VIEW,
             CONTRACTORS_VIEW,
         ],
@@ -317,6 +343,11 @@ DEFAULT_ROLES: dict[str, tuple[str, str, list[str]]] = {
             WEEKLY_VIEW,
             MANPOWER_VIEW,
             MANPOWER_RECORD,
+            EXCEL_IMPORT_UPLOAD,
+            EXCEL_IMPORT_PREVIEW,
+            EXCEL_IMPORT_CONFIRM,
+            EXCEL_IMPORT_INITIALIZE_OPENING,
+            EXCEL_IMPORT_VIEW_OWN_HISTORY,
         ],
     ),
     ROLE_FIELD_ENGINEER: (
@@ -334,6 +365,11 @@ DEFAULT_ROLES: dict[str, tuple[str, str, list[str]]] = {
             DPR_VIEW_HISTORY,
             WEEKLY_VIEW,
             MANPOWER_RECORD,
+            EXCEL_IMPORT_UPLOAD,
+            EXCEL_IMPORT_PREVIEW,
+            EXCEL_IMPORT_CONFIRM,
+            EXCEL_IMPORT_INITIALIZE_OPENING,
+            EXCEL_IMPORT_VIEW_OWN_HISTORY,
         ],
     ),
     ROLE_DATA_ENTRY: (
@@ -348,6 +384,11 @@ DEFAULT_ROLES: dict[str, tuple[str, str, list[str]]] = {
             DPR_EDIT_OWN_DRAFT,
             DPR_SUBMIT,
             DPR_VIEW_HISTORY,
+            EXCEL_IMPORT_UPLOAD,
+            EXCEL_IMPORT_PREVIEW,
+            EXCEL_IMPORT_CONFIRM,
+            EXCEL_IMPORT_INITIALIZE_OPENING,
+            EXCEL_IMPORT_VIEW_OWN_HISTORY,
         ],
     ),
     ROLE_VIEWER: (

@@ -140,6 +140,21 @@ REST_FRAMEWORK = {
 }
 
 # ---------------------------------------------------------------------------
+# Excel import (progress workbook upload).
+# Files are parsed from memory and never written to disk; Django rejects
+# oversized request bodies before the view runs. The service layer enforces
+# the same byte limit with a friendly message.
+# ---------------------------------------------------------------------------
+EXCEL_IMPORT_MAX_BYTES = int(os.environ.get("EXCEL_IMPORT_MAX_BYTES", 3 * 1024 * 1024))
+EXCEL_IMPORT_PREVIEW_TTL_HOURS = int(os.environ.get("EXCEL_IMPORT_PREVIEW_TTL_HOURS", 24))
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(
+    os.environ.get("DATA_UPLOAD_MAX_MEMORY_SIZE", 4 * 1024 * 1024)
+)
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(
+    os.environ.get("FILE_UPLOAD_MAX_MEMORY_SIZE", 4 * 1024 * 1024)
+)
+
+# ---------------------------------------------------------------------------
 # Session authentication (browser cookies, HttpOnly) and CSRF.
 # The Next.js dev server proxies /api/* to this app, so the browser sees a
 # single origin; CSRF trusted origins cover direct access as well.

@@ -7,6 +7,7 @@ import {
   ArrowRight,
   CalendarRange,
   ClipboardList,
+  FileSpreadsheet,
   FolderKanban,
   Inbox,
   Send,
@@ -180,7 +181,23 @@ export default function MyWorkspacePage() {
           <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "My Workspace" }]} />
         }
         title={workspace?.label ?? "My Workspace"}
-        actions={can("dpr.create") && <Link className="inline-flex items-center gap-2 rounded-[3px] bg-primary px-3 py-2 text-[13px] text-primary-foreground" href={entry}><ClipboardList className="size-4"/> Record Today’s Progress</Link>}
+        actions={
+          <span className="flex flex-wrap items-center gap-3">
+            {can("excel_import.upload") && (
+              <Link
+                className="inline-flex items-center gap-2 rounded-[3px] border border-border bg-white px-3 py-2 text-[13px] font-medium hover:bg-muted"
+                href="/portal/reports/excel"
+              >
+                <FileSpreadsheet className="size-4" /> Upload Excel
+              </Link>
+            )}
+            {can("dpr.create") && (
+              <Link className="inline-flex items-center gap-2 rounded-[3px] bg-primary px-3 py-2 text-[13px] text-primary-foreground" href={entry}>
+                <ClipboardList className="size-4" /> Record Today’s Progress
+              </Link>
+            )}
+          </span>
+        }
         subtitle={
           assignment ? (
             <>

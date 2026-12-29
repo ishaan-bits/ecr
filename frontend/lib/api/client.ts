@@ -160,6 +160,36 @@ export const api = {
   put: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>("PUT", path, { ...options, body }),
   delete: <T>(path: string, options?: RequestOptions) => request<T>("DELETE", path, options),
+  /**
+   * Multipart upload (Excel import). The browser sets the multipart boundary,
+   * so no Content-Type header is added here — only the CSRF header.
+   */
+  async upload<T>(path: string, form: FormData, options?: { signal?: AbortSignal }): Promise<T> {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    const token = await ensureCsrfToken();
+    if (token) headers["X-CSRFToken"] = token;
+    let response: Response;
+    try {
+      response = await fetch(buildUrl(path), {
+        method: "POST",
+        headers,
+        body: form,
+        credentials: "include",
+        cache: "no-store",
+        signal: options?.signal,
+      });
+    } catch {
+      throw new ApiError(
+        0,
+        "Could not reach the application server. Check that the backend is running.",
+      );
+    }
+    if (response.status === 401) notifySessionExpired();
+    if (!response.ok) throw await parseError(response);
+    const text = await response.text();
+    if (!text) return undefined as T;
+    return JSON.parse(text) as T;
+  },
   /** Download a file (Excel export) and hand it to the browser. */
   async download(path: string, filename: string, query?: RequestOptions["query"]) {
     const headers: Record<string, string> = {};

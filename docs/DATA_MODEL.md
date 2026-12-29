@@ -26,6 +26,9 @@ ProjectActivity ─┬─ unit (UnitOfMeasure, PROTECT)
                  └─ daily_entries (DailyProgressEntry)
 
 DailyProgressReport ── entries (DailyProgressEntry, unique per report+activity)
+
+ExcelImportBatch ── project, uploaded_by, linked_report_ids (JSON)
+ExcelActivityMapping ── batch + source row (unique), activity FK
 ```
 
 ## Entities
@@ -60,7 +63,7 @@ Samastipur, DDU) plus HQ project unit.
 - `ApplicationRole` stores enabled software roles. `RolePermission` links a unique permission code to a role.
 - `UserRoleAssignment` joins profile, role and jurisdiction (unit or project when required), dates, primary/active state and assigning user. Closed assignments remain available for history. The current selection lives in the server session.
 - `ProjectAssignment` maintains a dated employee/project responsibility, unique per pair. Role grants retain historical access changes. See [Access control](ACCESS_CONTROL.md).
-- Migration order: `organisation.0002`, `accounts.0001`–`0004` and `reporting.0002`. Existing projects, activities, reports and entries are retained. Old synthetic shared-login fixtures are retired.
+- Migration order: `organisation.0002`, `accounts.0001`–`0006` and `reporting.0001`–`0003`. Existing projects, activities, reports and entries are retained. Old synthetic shared-login fixtures are retired.
 
 ### contractors.Contractor
 `agency_name`, `agency_code`, `contact_person`, `contact_info`,
@@ -128,6 +131,30 @@ frequency, applicable categories) with per-field definitions
 (`field_key`, `label`, `data_type`, `required`, `unit`, `validation_rules`
 JSON). Phase 1 uses a single daily/weekly physical-progress template; new
 formats can be registered without touching the progress records.
+
+### reporting.ExcelImportBatch
+| Field | Notes |
+| --- | --- |
+| `original_filename`, `worksheet_name` | as uploaded; the workbook itself is never stored on disk |
+| `uploaded_by` | FK → User, `SET_NULL` |
+| `project` | FK → Project, nullable until matched/selected |
+| `status` | `awaiting_review` \| `imported` \| `cancelled` \| `expired` |
+| `reporting_start`, `reporting_end` | extracted week (dates, nullable) |
+| `payload` | JSON extract (rows, days, manpower, agency, corrections) — dropped on cancel/import |
+| `linked_report_ids` | JSON list of DailyProgressReport IDs created on confirm |
+| `imported_rows`, `warning_count`, `error_count`, `confirmed_at` | outcome snapshot |
+| `uploaded_at` | review drafts expire after `EXCEL_IMPORT_PREVIEW_TTL_HOURS` (24 h) |
+
+Created by `POST /reports/excel/preview/`; see [Excel Import](EXCEL_IMPORT.md).
+
+### reporting.ExcelActivityMapping
+`batch` + `source_row` (unique) → optional `activity` FK, `resolution`
+(`auto`/`manual`/`excluded`), `duplicate_resolution`. Remembers how each
+uploaded row was mapped so re-opens and confirm reuse the same decisions.
+
+### projects.ProjectActivity.manpower_categories
+JSON list of category labels (e.g. `["Skilled", "Unskilled"]`) on the
+activity — vocabulary for the manpower block captured by Excel import.
 
 ### projects.AuditEntry
 `actor` (display snapshot), `action`, `entity_type`, `entity_id`, `project` (nullable), `summary`, `created_at`.

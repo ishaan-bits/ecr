@@ -9,6 +9,7 @@ import {
   ArrowRight,
   CalendarRange,
   ClipboardList,
+  FileSpreadsheet,
   Pencil,
   Plus,
   RefreshCw,
@@ -437,6 +438,14 @@ export default function ProjectDetailPage() {
               <ClipboardList className="size-3.5" />
               Record Daily Progress
             </button>}
+            {can("excel_import.upload") && <button
+              type="button"
+              onClick={() => router.push("/portal/reports/excel")}
+              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
+            >
+              <FileSpreadsheet className="size-3.5" />
+              Upload Excel
+            </button>}
           </>
         }
       />
@@ -786,14 +795,24 @@ export default function ProjectDetailPage() {
           <Panel
             title="Daily progress reports"
             description="One report per project per reporting date"
-            actions={can("dpr.create") &&
-              <Button
-                type="button"
-                onClick={() => router.push(`/portal/reports/daily/entry?project=${project.id}`)}
-              >
-                <ClipboardList className="size-3.5" />
-                Record Daily Progress
-              </Button>
+            actions={
+              <>
+                {can("dpr.create") && (
+                  <Button
+                    type="button"
+                    onClick={() => router.push(`/portal/reports/daily/entry?project=${project.id}`)}
+                  >
+                    <ClipboardList className="size-3.5" />
+                    Record Daily Progress
+                  </Button>
+                )}
+                {can("excel_import.upload") && (
+                  <Button type="button" variant="outline" onClick={() => router.push("/portal/reports/excel")}>
+                    <FileSpreadsheet className="size-3.5" />
+                    Upload Excel
+                  </Button>
+                )}
+              </>
             }
             flush
           >
