@@ -92,7 +92,7 @@ function AccountPanel({ editor, choices, roles, close }: {
           if (window.confirm(`Confirm ${action}: ${person.username}?`)) void save(action, {});
         }}>{person.is_active ? "Deactivate" : "Activate"}</Button>}
       </div>}
-      <h3 className="mb-1 text-[12.5px] font-medium text-[#526174]">Assignment history</h3>
+      <h3 className="mb-1 text-[12.5px] font-medium text-[#495869]">Assignment history</h3>
       {person.assignments.map(a => <div key={a.id} className="flex flex-wrap items-center gap-2 border-b border-[#eef1f4] py-2 text-[13px] last:border-0">
         <StatusBadge status={a.is_current ? "active" : "inactive"} label={a.is_current ? "Current" : a.is_active ? "Outside period" : "Closed"} />
         {a.role_label} · {a.scope_label} · {a.unit?.name} {a.project?.project_code} · {formatDate(a.start_date)} – {a.end_date ? formatDate(a.end_date) : "Open ended"}

@@ -23,7 +23,12 @@ export function Panel({
   flush?: boolean;
 }) {
   return (
-    <section className={cn("rounded-xl border border-border bg-card", className)}>
+    <section
+      className={cn(
+        "rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(20,32,46,0.05)]",
+        className,
+      )}
+    >
       {(title || actions) && (
         <header className="flex min-h-12 items-center justify-between gap-3 px-5 pb-1 pt-4">
           <div className="min-w-0">

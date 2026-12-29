@@ -22,7 +22,7 @@ interface HealthPayload {
 function OptionChips({ title, options }: { title: string; options: Option[] }) {
   return (
     <div className="border-b border-border px-4 py-3 last:border-0">
-      <div className="text-[12.5px] font-medium text-[#526174]">
+      <div className="text-[12.5px] font-medium text-[#495869]">
         {title}
       </div>
       <div className="mt-1.5 flex flex-wrap gap-1.5">

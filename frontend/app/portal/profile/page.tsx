@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-[#eef1f4] py-2 last:border-0">
-      <span className="text-[12.5px] font-medium text-[#526174]">
+      <span className="text-[12.5px] font-medium text-[#495869]">
         {label}
       </span>
       <span className="text-right text-[13px] text-foreground">{value ?? "—"}</span>
@@ -283,7 +283,7 @@ export default function ProfilePage() {
           {(session.permissions ?? []).map((code) => (
             <span
               key={code}
-              className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-0.5 text-[12px] text-[#526174]"
+              className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-0.5 text-[12px] text-[#495869]"
               title={code}
             >
               {permissionLabels.get(code) ?? humanise(code)}

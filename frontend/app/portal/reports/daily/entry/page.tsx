@@ -519,7 +519,7 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1180px] border-collapse text-[13px]">
             <thead>
-              <tr className="border-b border-border bg-[#f8fafc] text-[12.5px] font-semibold text-[#526174]">
+              <tr className="border-b border-border bg-[#f8fafc] text-[12.5px] font-semibold text-[#495869]">
                 <th className="sticky left-0 z-10 bg-[#f8fafc] px-3 py-2.5 pl-4 text-left">
                   Activity
                 </th>
@@ -603,7 +603,7 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                         {formatNumber(math.remaining)}
                       </td>
                       <td className="w-32 px-3 py-2 align-top">
-                        <ProgressBar value={math.percent} showLabel />
+                        <ProgressBar value={math.percent} showLabel overdue={math.remaining < 0} />
                       </td>
                       <td className="px-3 py-2 pr-4 align-top">
                         <input
@@ -713,7 +713,7 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
           <div className="max-h-64 overflow-y-auto rounded-[3px] border border-border">
             <table className="w-full text-[12.5px]">
               <thead>
-                <tr className="border-b border-border bg-[#f8fafc] text-[12px] font-semibold text-[#526174]">
+                <tr className="border-b border-border bg-[#f8fafc] text-[12px] font-semibold text-[#495869]">
                   <th className="px-3 py-2 text-left">Activity</th>
                   <th className="px-3 py-2 text-right">Planned</th>
                   <th className="px-3 py-2 text-right">Reported</th>
@@ -791,7 +791,7 @@ function EntryPageInner() {
         <>
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2 whitespace-nowrap text-[13px]">
-              <label htmlFor="sheet-date" className="font-medium text-[#526174]">
+              <label htmlFor="sheet-date" className="font-medium text-[#495869]">
                 Reporting date
               </label>
               <TextInput

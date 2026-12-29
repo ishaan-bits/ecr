@@ -4,7 +4,7 @@ import { cn } from "cn";
 type Tone = "neutral" | "info" | "success" | "warning" | "critical" | "muted";
 
 const textClasses: Record<Tone, string> = {
-  neutral: "text-[#526174]",
+  neutral: "text-[#495869]",
   info: "text-[#245f93]",
   success: "text-[#18794e]",
   warning: "text-[#996515]",

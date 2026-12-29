@@ -10,18 +10,18 @@ components live in `frontend/components/shared/` and `frontend/components/ui/`.
 | --- | --- | --- |
 | `--nav` | `#102438` | Sidebar background |
 | `--nav-surface` | `#172F46` | Sidebar account panel, brand chip |
-| `--nav-active` | `#214564` | Active sidebar item |
+| `--nav-active` | `#23506F` | Active sidebar item |
 | `--nav-hover` | `#1A3852` | Sidebar hover |
 | `--primary` | `#245F93` | Primary actions, links, accents, active tabs |
 | `--primary-hover` | `#1C4D78` | Primary button hover |
-| `--background` | `#F5F7F9` | Application background |
+| `--background` | `#F1F4F8` | Application background (cards lift off it) |
 | `--card` | `#FFFFFF` | Panels, tables, top bar |
-| `--secondary` | `#F8FAFC` | Table headers, subtle surfaces, row hover |
-| `--foreground` | `#17212E` | Primary text |
-| `--muted-foreground` | `#526174` | Secondary text, table headers, field labels |
+| `--secondary` | `#F7F9FC` | Table headers, subtle surfaces, row hover |
+| `--foreground` | `#14202E` | Primary text |
+| `--muted-foreground` | `#495869` | Secondary text, table headers, field labels |
 | (muted) | `#68778A` | Tertiary text, placeholders, axis labels |
-| `--border` | `#E1E6EC` | Standard borders, row separators |
-| `--border-strong` | `#CDD5DF` | Input borders, strong separators |
+| `--border` | `#DCE3EB` | Standard borders, row separators |
+| `--border-strong` | `#C5CFDA` | Input borders, strong separators |
 | `--success` / `--success-bg` | `#18794E` / `#EDF8F1` | Completed, approved, positive figures |
 | `--warning` / `--warning-bg` | `#996515` / `#FFF7E6` | Pending, returned, attention |
 | `--critical` / `--critical-bg` | `#B42318` / `#FEF1F0` | Errors, overdue, blocking issues |
@@ -118,6 +118,24 @@ Verified without page-level horizontal overflow at 390×844, 1280×800,
 table-heavy grid children from blowing out small screens — wide tables
 scroll inside their own shell. The daily entry sheet scrolls horizontally inside
 the table only, with a frozen activity column.
+
+## Imagery, logo and progress colour
+
+- **Official logo:** `public/ecr-logo.svg` (East Central Railway badge from
+  Wikimedia Commons) with `public/ecr-logo.jpg` as raster reference. Used in
+  the sidebar brand, login header, about header and as the favicon
+  (`app/icon.svg`). Displayed on a white chip so it stays legible on navy.
+- **Photography:** free-license Unsplash imagery in `public/images/` —
+  `login-night-web.jpg` (night platform, login panel background at 40% under
+  a navy gradient) and `train-sunset-web.jpg` (about-page hero band with a
+  left-to-right navy scrim). Photography is decorative (`alt=""`), never
+  behind form controls at full strength.
+- **Progress colour coding** (`ProgressBar`): grey `#C2CAD3` = nothing
+  reported · blue `#245F93` = under way · green `#18794E` = 100 % complete ·
+  amber `#996515` = on hold · red `#B42318` = overdue or over-completed.
+  The percentage label matches the bar tone. Call sites pass `overdue` /
+  `onHold` from real data (delayed counts, `is_overdue`, `days_overdue`,
+  `activity.overdue`, negative balance) — never from decorative rules.
 
 ## Accessibility
 

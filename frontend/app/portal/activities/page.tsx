@@ -187,7 +187,7 @@ export default function ActivitiesPage() {
                     {formatNumber(activity.remaining_quantity)}
                   </NumericCell>
                   <td className="w-32 px-3 py-2.5">
-                    <ProgressBar value={activity.completion_percent} showLabel />
+                    <ProgressBar value={activity.completion_percent} showLabel overdue={activity.overdue} onHold={activity.status === "on_hold"} />
                   </td>
                   <TextCell className="num text-muted-foreground">{formatDate(activity.target_date)}</TextCell>
                   <TextCell>

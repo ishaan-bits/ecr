@@ -18,8 +18,8 @@ const UNIT_TONE: Record<string, string> = {
   headquarters: "border-[#cfdff0] bg-[#eff6fc] text-[#245f93]",
   division: "border-[#c9e7d5] bg-[#edf8f1] text-[#18794e]",
   construction: "border-[#f0e0b8] bg-[#fff7e6] text-[#996515]",
-  project_unit: "border-[#e1e6ec] bg-[#f1f4f7] text-[#526174]",
-  section: "border-[#e1e6ec] bg-[#f1f4f7] text-[#526174]",
+  project_unit: "border-[#e1e6ec] bg-[#f1f4f7] text-[#495869]",
+  section: "border-[#e1e6ec] bg-[#f1f4f7] text-[#495869]",
   site: "border-[#e1e6ec] bg-transparent text-[#68778a]",
 };
 
@@ -92,7 +92,7 @@ function TreeNode({
         <span
           className={cn(
             "mt-0.5 flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium",
-            UNIT_TONE[node.unit_type] ?? "border-[#e1e6ec] bg-[#f1f4f7] text-[#526174]",
+            UNIT_TONE[node.unit_type] ?? "border-[#e1e6ec] bg-[#f1f4f7] text-[#495869]",
           )}
         >
           {node.code}
@@ -164,7 +164,7 @@ export default function OrganisationPage() {
         }
       />
 
-      <div className="mb-4 rounded-md border border-[#cfdff0] bg-[#eff6fc] px-4 py-3 text-[12.5px] leading-5 text-[#526174]">
+      <div className="mb-4 rounded-md border border-[#cfdff0] bg-[#eff6fc] px-4 py-3 text-[12.5px] leading-5 text-[#495869]">
         <strong className="font-semibold text-foreground">Provisional representation.</strong> The hierarchy below
         is a functional demonstration of the broad administrative structure. It is not an
         officially verified officer-by-officer organisation chart: exact sanctioned posts, work

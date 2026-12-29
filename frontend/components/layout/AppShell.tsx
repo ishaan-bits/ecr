@@ -20,7 +20,6 @@ import {
   PanelLeftOpen,
   Settings,
   Table2,
-  TrainFront,
   UserCog,
   UserRound,
   Users,
@@ -224,10 +223,10 @@ function BrandMark({ collapsed }: { collapsed: boolean }) {
       )}
     >
       <span
-        className="flex size-8 shrink-0 items-center justify-center rounded-md border border-[#2c4a66] bg-nav-surface text-[#9ec2e0]"
+        className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white"
         aria-hidden
       >
-        <TrainFront className="size-[18px]" strokeWidth={1.75} />
+        <img src="/ecr-logo.svg" alt="" className="size-[30px] object-contain" />
       </span>
       {!collapsed ? (
         <span className="min-w-0">

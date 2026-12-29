@@ -93,7 +93,7 @@ export default function DivisionDetailPage() {
       <ReviewLinks division={division.id} />
       <Toolbar>
         <div className="flex flex-col gap-1">
-          <label htmlFor="div-category" className="text-[12px] font-medium text-[#526174]">
+          <label htmlFor="div-category" className="text-[12px] font-medium text-[#495869]">
             Category
           </label>
           <SelectControl
@@ -106,7 +106,7 @@ export default function DivisionDetailPage() {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor="div-status" className="text-[12px] font-medium text-[#526174]">
+          <label htmlFor="div-status" className="text-[12px] font-medium text-[#495869]">
             Status
           </label>
           <SelectControl
@@ -210,7 +210,7 @@ export default function DivisionDetailPage() {
                     </TextCell>
                     <TextCell className="num">{formatDate(project.target_date)}</TextCell>
                     <td className="w-40 px-3 py-2.5">
-                      <ProgressBar value={project.indicative_progress} showLabel />
+                      <ProgressBar value={project.indicative_progress} showLabel overdue={project.is_overdue} onHold={project.status === "on_hold"} />
                     </td>
                     <TextCell className="text-muted-foreground">{formatDate(project.latest_report_date)}</TextCell>
                     <TextCell className="text-muted-foreground">{project.contractor_name ?? "—"}</TextCell>
@@ -236,7 +236,7 @@ export default function DivisionDetailPage() {
                 ))}
             </ul>
             <div className="mt-4 border-t border-dashed border-border pt-3">
-              <h3 className="mb-2 text-[12.5px] font-medium text-[#526174]">
+              <h3 className="mb-2 text-[12.5px] font-medium text-[#495869]">
                 Manpower reported
               </h3>
               <p className="text-[21px] font-semibold num">

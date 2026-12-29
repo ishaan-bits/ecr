@@ -77,19 +77,19 @@ function DivisionPreview() {
         <table className="w-full border-collapse text-[13px]">
           <thead>
             <tr className="bg-[#f8fafc]">
-              <th className="border-b border-border px-4 py-2 text-left text-[12.5px] font-semibold text-[#526174]">
+              <th className="border-b border-border px-4 py-2 text-left text-[12.5px] font-semibold text-[#495869]">
                 Division
               </th>
-              <th className="border-b border-border px-3 py-2 text-right text-[12.5px] font-semibold text-[#526174]">
+              <th className="border-b border-border px-3 py-2 text-right text-[12.5px] font-semibold text-[#495869]">
                 Projects
               </th>
-              <th className="border-b border-border px-3 py-2 text-right text-[12.5px] font-semibold text-[#526174]">
+              <th className="border-b border-border px-3 py-2 text-right text-[12.5px] font-semibold text-[#495869]">
                 Active
               </th>
-              <th className="border-b border-border px-3 py-2 text-right text-[12.5px] font-semibold text-[#526174]">
+              <th className="border-b border-border px-3 py-2 text-right text-[12.5px] font-semibold text-[#495869]">
                 Delayed
               </th>
-              <th className="border-b border-border px-4 py-2 text-left text-[12.5px] font-semibold text-[#526174]">
+              <th className="border-b border-border px-4 py-2 text-left text-[12.5px] font-semibold text-[#495869]">
                 Indicative progress
               </th>
             </tr>
@@ -122,7 +122,7 @@ function DivisionPreview() {
                       )}
                     </td>
                     <td className="w-40 px-4 py-2.5">
-                      <ProgressBar value={row.indicative_progress} showLabel />
+                      <ProgressBar value={row.indicative_progress} showLabel overdue={row.delayed_projects > 0} />
                     </td>
                   </tr>
                 ))}
@@ -167,7 +167,7 @@ function WorkflowDiagram() {
         {steps.map((step, index) => (
           <li key={step.label} className="flex flex-1 items-stretch">
             <div className="flex w-full flex-col justify-center rounded-md border border-border bg-secondary px-3 py-2.5">
-              <span className="text-[11.5px] font-medium text-[#526174]">
+              <span className="text-[11.5px] font-medium text-[#495869]">
                 Level {index + 1}
               </span>
               <span className="mt-0.5 text-[13px] font-medium leading-5 text-foreground">
@@ -202,10 +202,10 @@ export default function AboutPage() {
         <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <img
-              src="/indian-railways.svg"
+              src="/ecr-logo.svg"
               alt=""
               aria-hidden
-              className="size-9 shrink-0 rounded-full"
+              className="size-9 shrink-0 rounded-md"
             />
             <div className="min-w-0">
               <p className="truncate text-[14.5px] font-semibold leading-5 text-foreground">
@@ -222,6 +222,27 @@ export default function AboutPage() {
           </Link>
         </div>
       </header>
+
+      {/* Railway photography — free-license Unsplash imagery */}
+      <div className="relative h-40 overflow-hidden border-b border-border lg:h-52">
+        <img
+          src="/images/train-sunset-web.jpg"
+          alt=""
+          aria-hidden
+          className="h-full w-full object-cover object-[center_58%]"
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-r from-nav/60 via-nav/15 to-transparent"
+          aria-hidden
+        />
+        <div className="absolute inset-0 flex items-end">
+          <div className="mx-auto w-full max-w-[1180px] px-5 pb-5">
+            <p className="text-[13px] font-medium text-white/90 drop-shadow-sm">
+              East Central Railway · Signal &amp; Telecommunication
+            </p>
+          </div>
+        </div>
+      </div>
 
       <main className="mx-auto max-w-[1180px] px-5 py-10">
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
@@ -245,7 +266,7 @@ export default function AboutPage() {
             </div>
 
             <div className="mt-8">
-              <h2 className="text-[12.5px] font-medium text-[#526174]">
+              <h2 className="text-[12.5px] font-medium text-[#495869]">
                 Zonal divisions
               </h2>
               <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2">

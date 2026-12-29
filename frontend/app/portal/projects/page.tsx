@@ -316,7 +316,7 @@ function ProjectsPageInner() {
                       )}
                     </TextCell>
                     <td className="w-40 px-3 py-2.5">
-                      <ProgressBar value={project.indicative_progress} showLabel />
+                      <ProgressBar value={project.indicative_progress} showLabel overdue={project.is_overdue} onHold={project.status === "on_hold"} />
                     </td>
                     <td className="px-3 py-2.5">
                       <span className="num whitespace-nowrap">{formatDate(project.target_date)}</span>

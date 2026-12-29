@@ -78,21 +78,38 @@ export function MetricStrip({
   );
 }
 
+/**
+ * Progress indicator with restrained colour coding:
+ * grey = nothing reported · blue = under way · green = complete ·
+ * amber = on hold · red = overdue. The numeric label matches the bar tone.
+ */
 export function ProgressBar({
   value,
   className,
   showLabel = false,
   tone,
+  overdue,
+  onHold,
 }: {
   value: number | null;
   className?: string;
   showLabel?: boolean;
-  tone?: "default" | "success" | "warning" | "critical";
+  tone?: "default" | "muted" | "success" | "warning" | "critical";
+  overdue?: boolean;
+  onHold?: boolean;
 }) {
   const safe = value === null || Number.isNaN(value) ? 0 : Math.max(0, Math.min(100, value));
   const barTone =
     tone ??
-    (value === null ? "default" : value >= 90 ? "success" : value < 40 ? "warning" : "default");
+    (value === null || value === 0
+      ? "muted"
+      : overdue
+        ? "critical"
+        : onHold
+          ? "warning"
+          : value >= 100
+            ? "success"
+            : "default");
   const barColor =
     barTone === "success"
       ? "bg-[#18794e]"
@@ -100,11 +117,23 @@ export function ProgressBar({
         ? "bg-[#996515]"
         : barTone === "critical"
           ? "bg-[#b42318]"
-          : "bg-[#245f93]";
+          : barTone === "muted"
+            ? "bg-[#c2cad3]"
+            : "bg-[#245f93]";
+  const labelColor =
+    barTone === "success"
+      ? "text-[#18794e]"
+      : barTone === "warning"
+        ? "text-[#996515]"
+        : barTone === "critical"
+          ? "text-[#b42318]"
+          : barTone === "muted"
+            ? "text-muted-foreground"
+            : "text-[#245f93]";
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
       <div
-        className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#eef1f4]"
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e6ebf1]"
         role="progressbar"
         aria-valuenow={safe}
         aria-valuemin={0}
@@ -116,7 +145,12 @@ export function ProgressBar({
         />
       </div>
       {showLabel ? (
-        <span className="w-12 shrink-0 text-right text-[13px] num text-muted-foreground">
+        <span
+          className={cn(
+            "w-12 shrink-0 text-right text-[13px] font-medium num",
+            labelColor,
+          )}
+        >
           {value === null ? "—" : `${value.toFixed(1)}%`}
         </span>
       ) : null}

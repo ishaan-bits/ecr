@@ -22,7 +22,7 @@ export function Field({
     <div className={cn("flex flex-col gap-1.5", className)}>
       <label
         htmlFor={htmlFor}
-        className="text-[13px] font-medium leading-5 text-[#526174]"
+        className="text-[13px] font-medium leading-5 text-[#495869]"
       >
         {label}
         {required ? (

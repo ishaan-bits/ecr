@@ -571,7 +571,7 @@ export default function ProjectDetailPage() {
                           {formatNumber(activity.remaining_quantity)}
                         </NumericCell>
                         <td className="w-32 px-3 py-2.5">
-                          <ProgressBar value={activity.completion_percent} showLabel />
+                          <ProgressBar value={activity.completion_percent} showLabel overdue={activity.overdue} onHold={activity.status === "on_hold"} />
                         </td>
                         <TextCell className="num text-muted-foreground">
                           {formatDate(activity.target_date)}
@@ -622,7 +622,7 @@ export default function ProjectDetailPage() {
                   <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
                     <dt className="text-muted-foreground">Current progress</dt>
                     <dd className="w-40 shrink-0">
-                      <ProgressBar value={data.indicative_progress} showLabel />
+                      <ProgressBar value={data.indicative_progress} showLabel overdue={project.is_overdue} onHold={project.status === "on_hold"} />
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
@@ -803,7 +803,7 @@ export default function ProjectDetailPage() {
                         {formatNumber(activity.remaining_quantity)}
                       </NumericCell>
                       <td className="w-32 px-3 py-2.5">
-                        <ProgressBar value={activity.completion_percent} showLabel />
+                        <ProgressBar value={activity.completion_percent} showLabel overdue={activity.overdue} onHold={activity.status === "on_hold"} />
                       </td>
                       <TextCell className="num text-muted-foreground">{formatDate(activity.target_date)}</TextCell>
                       <TextCell>

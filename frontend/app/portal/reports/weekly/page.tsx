@@ -253,7 +253,7 @@ function WeeklyPageInner() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1100px] border-collapse text-[12.5px]">
                 <thead>
-                  <tr className="border-b border-border bg-[#f8fafc] text-[12px] text-[#526174]">
+                  <tr className="border-b border-border bg-[#f8fafc] text-[12px] text-[#495869]">
                     <th rowSpan={2} className="px-3 py-2 pl-4 text-left font-semibold align-bottom">Activity</th>
                     <th rowSpan={2} className="px-3 py-2 text-left font-semibold align-bottom">Unit</th>
                     <th rowSpan={2} className="px-3 py-2 text-right font-semibold align-bottom">Total scope</th>

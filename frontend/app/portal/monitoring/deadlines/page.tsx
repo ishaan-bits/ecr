@@ -174,7 +174,7 @@ export default function DeadlinesPage() {
                           <DelayBadge days={row.days_overdue} />
                         </TextCell>
                         <td className="w-28 px-3 py-2.5">
-                          <ProgressBar value={row.indicative_progress} showLabel />
+                          <ProgressBar value={row.indicative_progress} showLabel overdue={(row.days_overdue ?? 0) > 0} onHold={row.status === "on_hold"} />
                         </td>
                       </tr>
                     ))
@@ -288,7 +288,7 @@ export default function DeadlinesPage() {
                           {row.remaining_quantity} {row.unit}
                         </NumericCell>
                         <td className="w-28 px-3 py-2.5">
-                          <ProgressBar value={row.completion_percent} showLabel />
+                          <ProgressBar value={row.completion_percent} showLabel overdue={(row.days_overdue ?? 0) > 0} />
                         </td>
                       </tr>
                     ))

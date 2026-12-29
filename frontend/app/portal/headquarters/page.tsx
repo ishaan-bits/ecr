@@ -158,7 +158,7 @@ export default function HeadquartersDashboardPage() {
 
       <Toolbar>
         <div className="flex flex-col gap-1">
-          <label htmlFor="hq-division" className="text-[12px] font-medium text-[#526174]">
+          <label htmlFor="hq-division" className="text-[12px] font-medium text-[#495869]">
             Division
           </label>
           <SelectControl
@@ -171,7 +171,7 @@ export default function HeadquartersDashboardPage() {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor="hq-category" className="text-[12px] font-medium text-[#526174]">
+          <label htmlFor="hq-category" className="text-[12px] font-medium text-[#495869]">
             Category
           </label>
           <SelectControl
@@ -184,7 +184,7 @@ export default function HeadquartersDashboardPage() {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor="hq-status" className="text-[12px] font-medium text-[#526174]">
+          <label htmlFor="hq-status" className="text-[12px] font-medium text-[#495869]">
             Status
           </label>
           <SelectControl
@@ -309,7 +309,7 @@ export default function HeadquartersDashboardPage() {
                           </span>
                         </NumericCell>
                         <td className="w-44 px-3 py-2.5">
-                          <ProgressBar value={row.indicative_progress} showLabel />
+                          <ProgressBar value={row.indicative_progress} showLabel overdue={row.delayed_projects > 0} />
                         </td>
                         <TextCell className="whitespace-nowrap text-muted-foreground">
                           {formatDate(row.latest_report_date)}
@@ -361,7 +361,7 @@ export default function HeadquartersDashboardPage() {
                         </TextCell>
                         <TextCell className="num text-muted-foreground whitespace-nowrap">{formatDate(row.target_date)}</TextCell>
                         <td className="w-28 px-3 py-2.5">
-                          <ProgressBar value={row.indicative_progress} showLabel />
+                          <ProgressBar value={row.indicative_progress} showLabel overdue={row.reason.includes("passed")} onHold={row.status === "on_hold"} />
                         </td>
                         <TextCell>
                           <span
@@ -407,7 +407,7 @@ export default function HeadquartersDashboardPage() {
                           <DelayBadge days={-row.days_remaining} />
                         </TextCell>
                         <td className="w-28 px-3 py-2.5">
-                          <ProgressBar value={row.indicative_progress} showLabel />
+                          <ProgressBar value={row.indicative_progress} showLabel overdue={row.days_remaining < 0} />
                         </td>
                       </tr>
                     ))

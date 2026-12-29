@@ -71,23 +71,23 @@
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
   /* Surfaces */
-  --background: #f5f7f9;
-  --foreground: #17212e;
+  --background: #f1f4f8;
+  --foreground: #14202e;
   --card: #ffffff;
-  --card-foreground: #17212e;
+  --card-foreground: #14202e;
   --popover: #ffffff;
-  --popover-foreground: #17212e;
-  --secondary: #f8fafc;
-  --secondary-foreground: #17212e;
-  --muted: #f1f4f7;
-  --muted-foreground: #526174;
-  --accent: #eef4f9;
+  --popover-foreground: #14202e;
+  --secondary: #f7f9fc;
+  --secondary-foreground: #14202e;
+  --muted: #eef2f6;
+  --muted-foreground: #495869;
+  --accent: #e9f1f8;
   --accent-foreground: #1c4d78;
 
   /* Borders and controls */
-  --border: #e7ebf0;
-  --border-strong: #d3dae3;
-  --input: #d3dae3;
+  --border: #dce3eb;
+  --border-strong: #c5cfda;
+  --input: #c5cfda;
   --ring: #245f93;
   --destructive: #b42318;
 
@@ -99,7 +99,7 @@
   /* Navigation */
   --nav: #102438;
   --nav-surface: #172f46;
-  --nav-active: #214564;
+  --nav-active: #23506f;
   --nav-hover: #1a3852;
   --nav-foreground: #d3dde7;
   --nav-muted: #8ba0b4;

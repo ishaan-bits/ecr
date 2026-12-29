@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, TrainFront } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
@@ -140,26 +140,37 @@ export function LoginScreen() {
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]">
       {/* Brand panel */}
       <div className="relative hidden flex-col justify-between bg-nav px-12 py-10 lg:flex">
-        <div>
+        <img
+          src="/images/login-night-web.jpg"
+          alt=""
+          aria-hidden
+          className="absolute inset-0 h-full w-full object-cover object-[center_40%] opacity-40"
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-b from-nav/70 via-nav/75 to-nav/95"
+          aria-hidden
+        />
+
+        <div className="relative">
           <Link href="/about" className="inline-flex items-center gap-3">
             <span
-              className="flex size-9 items-center justify-center rounded-md border border-[#2c4a66] bg-nav-surface text-[#9ec2e0]"
+              className="flex size-10 items-center justify-center overflow-hidden rounded-md bg-white"
               aria-hidden
             >
-              <TrainFront className="size-5" strokeWidth={1.75} />
+              <img src="/ecr-logo.svg" alt="" className="size-9 object-contain" />
             </span>
             <span>
               <span className="block text-[15px] font-semibold leading-5 text-white">
                 East Central Railway
               </span>
-              <span className="block text-[12.5px] leading-5 text-[#8ba0b4]">
+              <span className="block text-[12.5px] leading-5 text-[#aebdcb]">
                 Signal &amp; Telecommunication Department
               </span>
             </span>
           </Link>
 
           <div className="mt-16 max-w-md">
-            <p className="text-[12.5px] font-medium leading-5 text-[#8ba0b4]">
+            <p className="text-[12.5px] font-medium leading-5 text-[#aebdcb]">
               Zonal Headquarters, Hajipur
             </p>
             <h1 className="mt-3 text-[30px] font-semibold leading-9 tracking-[-0.015em] text-white">
@@ -167,7 +178,7 @@ export function LoginScreen() {
               <br />
               Reporting Portal
             </h1>
-            <p className="mt-4 max-w-sm text-[14px] leading-6 text-[#b9c7d4]">
+            <p className="mt-4 max-w-sm text-[14px] leading-6 text-[#c6d2dd]">
               Centralised access to project progress, daily reporting and
               departmental operations.
             </p>
@@ -184,7 +195,7 @@ export function LoginScreen() {
           {demoPassword ? (
             <div className="max-w-md">{accountPicker}</div>
           ) : (
-            <p className="max-w-xs text-[12px] leading-5 text-[#8ba0b4]">
+            <p className="max-w-xs text-[12px] leading-5 text-[#aebdcb]">
               Authorised departmental access only. All activity is recorded
               against your identity.
             </p>
@@ -198,10 +209,10 @@ export function LoginScreen() {
           <div className="mb-8 flex items-center justify-between lg:hidden">
             <Link href="/about" className="flex items-center gap-2">
               <span
-                className="flex size-8 items-center justify-center rounded-md bg-nav text-[#9ec2e0]"
+                className="flex size-8 items-center justify-center overflow-hidden rounded-md bg-white"
                 aria-hidden
               >
-                <TrainFront className="size-[18px]" strokeWidth={1.75} />
+                <img src="/ecr-logo.svg" alt="" className="size-7 object-contain" />
               </span>
               <span className="text-[14px] font-semibold">ECR S&amp;T</span>
             </Link>
@@ -250,7 +261,7 @@ export function LoginScreen() {
             <div>
               <label
                 htmlFor="username"
-                className="mb-1.5 block text-[12.5px] font-medium text-[#526174]"
+                className="mb-1.5 block text-[12.5px] font-medium text-[#495869]"
               >
                 Employee ID or username
               </label>
@@ -277,7 +288,7 @@ export function LoginScreen() {
             <div>
               <label
                 htmlFor="password"
-                className="mb-1.5 block text-[12.5px] font-medium text-[#526174]"
+                className="mb-1.5 block text-[12.5px] font-medium text-[#495869]"
               >
                 Password
               </label>

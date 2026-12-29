@@ -100,7 +100,7 @@ export default function DivisionsPage() {
                     </span>
                   </NumericCell>
                   <td className="w-44 px-3 py-3">
-                    <ProgressBar value={row.indicative_progress} showLabel />
+                    <ProgressBar value={row.indicative_progress} showLabel overdue={row.delayed_projects > 0} />
                   </td>
                   <TextCell className="whitespace-nowrap text-muted-foreground">{formatDate(row.latest_report_date)}</TextCell>
                 </tr>

@@ -122,7 +122,7 @@ export default function AdministrationPage() {
                 .map((code) => (
                   <span
                     key={code}
-                    className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[12px] text-[#526174]"
+                    className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[12px] text-[#495869]"
                   >
                     {code}
                   </span>

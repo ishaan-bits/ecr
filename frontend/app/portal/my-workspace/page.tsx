@@ -262,7 +262,7 @@ export default function MyWorkspacePage() {
                       {project.section_name || project.division_name}
                     </TextCell>
                     <td className="w-40 px-3 py-2.5">
-                      <ProgressBar value={project.indicative_progress} showLabel />
+                      <ProgressBar value={project.indicative_progress} showLabel overdue={project.is_overdue} onHold={project.status === "on_hold"} />
                     </td>
                     <TextCell className="num text-muted-foreground">
                       {formatDate(project.target_date)}
