@@ -6,10 +6,11 @@ import { ArrowRight, KeyRound, Settings, ShieldCheck, UserCog } from "lucide-rea
 import { useAuth } from "@/lib/auth";
 import { useAccountChoices } from "@/lib/administration";
 import { MetricStrip } from "@/components/shared/MetricStrip";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { EmptyState } from "@/components/shared/Controls";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { buttonVariants } from "@/components/ui/button";
 
 interface AdminCard {
   href: string;
@@ -22,25 +23,25 @@ interface AdminCard {
 const ADMIN_CARDS: AdminCard[] = [
   {
     href: "/portal/admin/users",
-    title: "Employee Accounts",
+    title: "Employee accounts",
     description:
       "Create employee accounts, assign roles and projects, reset passwords, activate or deactivate users, and review assignment history.",
     icon: <UserCog className="size-4 text-primary" strokeWidth={1.75} />,
     codes: ["users.view"],
   },
   {
-    href: "/portal/admin/roles", title: "Roles and Permissions", codes: ["roles.view"],
+    href: "/portal/admin/roles", title: "Roles and permissions", codes: ["roles.view"],
     description: "Inspect granted actions, permitted scopes and employees for each role.",
     icon: <ShieldCheck className="size-4 text-primary" />,
   },
   {
-    href: "/portal/monitoring/history", title: "Audit History", codes: ["audit.view"],
+    href: "/portal/monitoring/history", title: "Audit history", codes: ["audit.view"],
     description: "Review sign-ins, access changes and employee account events.",
     icon: <KeyRound className="size-4 text-primary" />,
   },
   {
     href: "/portal/admin/settings",
-    title: "System Settings",
+    title: "System settings",
     description:
       "Reference data and system configuration: organisations, designations, categories, priorities and other master records.",
     icon: <Settings className="size-4 text-primary" strokeWidth={1.75} />,
@@ -57,19 +58,14 @@ export default function AdministrationPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Administration" }]} />
-        }
         title="Administration"
         subtitle="User management and system configuration for authorised administrators"
         actions={
-          <span className="inline-flex items-center gap-1.5">
-            <StatusBadge status={session?.role ?? "admin"} label={session?.role_label || "Administrator"} />
-          </span>
+          <StatusBadge status={session?.role ?? "admin"} label={session?.role_label || "Administrator"} />
         }
       />
 
-      {data && <MetricStrip className="mb-4" items={[
+      {data && <MetricStrip className="mb-4 xl:grid-cols-3" items={[
         {label:"Without current assignment", value:data.unassigned},
         {label:"Password change required", value:data.temporary},
         {label:"Inactive accounts", value:data.inactive},
@@ -80,48 +76,54 @@ export default function AdministrationPage() {
             title="Administration access required"
             description="Your assignment does not include any administration permissions. Contact a system administrator if you need access."
             action={
-              <Link
-                href="/portal/dashboard"
-                className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-              >
+              <Link href="/portal/dashboard" className={buttonVariants({ variant: "outline", size: "sm" })}>
                 Go to my dashboard <ArrowRight className="size-3.5" />
               </Link>
             }
           />
         </Panel>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {cards.map((card) => (
-            <Link key={card.href} href={card.href} className="group">
-              <Panel className="h-full transition-colors group-hover:border-primary/50">
-                <div className="flex h-full flex-col gap-3">
-                  <span className="flex size-9 items-center justify-center rounded-[3px] border border-border bg-[#f4f8fb]">
-                    {card.icon}
-                  </span>
-                  <div>
-                    <h2 className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">
-                      {card.title}
-                      <ArrowRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                    </h2>
-                    <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
-                      {card.description}
-                    </p>
-                  </div>
-                </div>
-              </Panel>
-            </Link>
-          ))}
+        <>
+          <Panel
+            className="mb-4"
+            title="Administration tools"
+            description="Open a tool to manage accounts, permissions and system configuration"
+            flush
+          >
+            <ul>
+              {cards.map((card) => (
+                <li key={card.href}>
+                  <Link
+                    href={card.href}
+                    className="flex items-start gap-3 border-b border-[#eef1f4] px-4 py-3 transition-colors duration-150 last:border-0 hover:bg-[#f8fafc]"
+                  >
+                    <span className="mt-0.5 shrink-0 text-primary" aria-hidden>
+                      {card.icon}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-[13.5px] font-semibold text-foreground">
+                        {card.title}
+                        <ArrowRight className="size-3.5 text-muted-foreground" />
+                      </span>
+                      <span className="mt-0.5 block text-[12.5px] leading-5 text-muted-foreground">
+                        {card.description}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
 
-          <Panel className="sm:col-span-2" title="Your administration permissions" description="Effective permissions from your active assignment">
+          <Panel title="Your administration permissions" description="Effective permissions from your active assignment">
             <div className="flex flex-wrap gap-1.5">
               {(session?.permissions ?? [])
                 .filter((code) => /^(users|roles|permissions|settings|organisation)\./.test(code))
                 .map((code) => (
                   <span
                     key={code}
-                    className="inline-flex items-center gap-1 rounded-[3px] border border-border bg-[#f7f9fb] px-2 py-0.5 text-[12px]"
+                    className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[12px] text-[#526174]"
                   >
-                    <ShieldCheck className="size-3 text-primary" strokeWidth={1.75} />
                     {code}
                   </span>
                 ))}
@@ -133,16 +135,16 @@ export default function AdministrationPage() {
                 </span>
               ) : null}
             </div>
-            <div className="mt-3 flex items-center gap-2 border-t border-[#eef1f4] pt-3 text-[12.5px] text-muted-foreground">
+            <div className="mt-3 flex items-center gap-2 border-t border-border pt-3 text-[12.5px] text-muted-foreground">
               <KeyRound className="size-3.5" />
               Account security actions (reset password, deactivate) are performed from
               <Link href="/portal/admin/users" className="mx-1 font-medium text-primary hover:underline">
-                Users and Roles
+                Users and roles
               </Link>
               .
             </div>
           </Panel>
-        </div>
+        </>
       )}
     </div>
   );

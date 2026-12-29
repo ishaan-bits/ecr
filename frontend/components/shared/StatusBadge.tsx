@@ -4,32 +4,32 @@ import { cn } from "cn";
 type Tone = "neutral" | "info" | "success" | "warning" | "critical" | "muted";
 
 const toneClasses: Record<Tone, string> = {
-  neutral: "bg-[#eef1f4] text-[#3d4b59] border-[#dde3e9]",
-  info: "bg-[#e8eef4] text-[#1c4f7a] border-[#c7d7e6]",
-  success: "bg-[#e6f2ed] text-[#1a5c42] border-[#bfe0d1]",
-  warning: "bg-[#faf1e0] text-[#8a5610] border-[#eeddbb]",
-  critical: "bg-[#fbeae8] text-[#8f1d14] border-[#f0c9c4]",
+  neutral: "bg-[#f1f4f7] text-[#526174] border-[#e1e6ec]",
+  info: "bg-[#eff6fc] text-[#245f93] border-[#cfdff0]",
+  success: "bg-[#edf8f1] text-[#18794e] border-[#c9e7d5]",
+  warning: "bg-[#fff7e6] text-[#996515] border-[#f0e0b8]",
+  critical: "bg-[#fef1f0] text-[#b42318] border-[#f4cdc9]",
   muted: "bg-transparent text-muted-foreground border-transparent",
 };
 
 const dotClasses: Record<Tone, string> = {
-  neutral: "bg-[#7b8794]",
-  info: "bg-[#245b89]",
-  success: "bg-[#237a57]",
-  warning: "bg-[#a66a15]",
+  neutral: "bg-[#68778a]",
+  info: "bg-[#245f93]",
+  success: "bg-[#18794e]",
+  warning: "bg-[#996515]",
   critical: "bg-[#b42318]",
-  muted: "bg-[#aab4be]",
+  muted: "bg-[#9aa6b2]",
 };
 
 const STATUS_TONES: Record<string, { tone: Tone; label: string }> = {
   // projects
   planned: { tone: "neutral", label: "Planned" },
-  in_progress: { tone: "info", label: "In Progress" },
-  on_hold: { tone: "warning", label: "On Hold" },
+  in_progress: { tone: "info", label: "In progress" },
+  on_hold: { tone: "warning", label: "On hold" },
   completed: { tone: "success", label: "Completed" },
   cancelled: { tone: "muted", label: "Cancelled" },
   // activities
-  not_started: { tone: "neutral", label: "Not Started" },
+  not_started: { tone: "neutral", label: "Not started" },
   // reports
   draft: { tone: "neutral", label: "Draft" },
   submitted: { tone: "info", label: "Submitted" },
@@ -38,6 +38,8 @@ const STATUS_TONES: Record<string, { tone: Tone; label: string }> = {
   active: { tone: "success", label: "Active" },
   inactive: { tone: "muted", label: "Inactive" },
   returned: { tone: "warning", label: "Returned" },
+  awaiting_review: { tone: "warning", label: "Awaiting review" },
+  expired: { tone: "muted", label: "Expired" },
   // priorities
   low: { tone: "muted", label: "Low" },
   medium: { tone: "neutral", label: "Medium" },
@@ -66,13 +68,16 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] border px-1.5 py-0.5 text-[11.5px] font-medium leading-5",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[12px] font-medium leading-5",
         toneClasses[config.tone],
         className,
       )}
     >
       {showDot ? (
-        <span className={cn("size-1.5 shrink-0 rounded-full", dotClasses[config.tone])} aria-hidden />
+        <span
+          className={cn("size-1.5 shrink-0 rounded-full", dotClasses[config.tone])}
+          aria-hidden
+        />
       ) : null}
       {label ?? config.label}
     </span>
@@ -90,7 +95,7 @@ export function DelayBadge({
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1 whitespace-nowrap rounded-[3px] border border-[#bfe0d1] bg-[#e6f2ed] px-1.5 py-0.5 text-[11.5px] font-medium text-[#1a5c42]",
+          "inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[#c9e7d5] bg-[#edf8f1] px-2 py-0.5 text-[12px] font-medium text-[#18794e]",
           className,
         )}
       >
@@ -102,7 +107,7 @@ export function DelayBadge({
     return (
       <span
         className={cn(
-          "inline-flex items-center whitespace-nowrap rounded-[3px] border border-[#eeddbb] bg-[#faf1e0] px-1.5 py-0.5 text-[11.5px] font-medium text-[#8a5610]",
+          "inline-flex items-center whitespace-nowrap rounded-md border border-[#f0e0b8] bg-[#fff7e6] px-2 py-0.5 text-[12px] font-medium text-[#996515]",
           className,
         )}
       >
@@ -113,7 +118,7 @@ export function DelayBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-[3px] border border-[#f0c9c4] bg-[#fbeae8] px-1.5 py-0.5 text-[11.5px] font-medium text-[#8f1d14]",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-2 py-0.5 text-[12px] font-medium text-[#b42318]",
         className,
       )}
     >

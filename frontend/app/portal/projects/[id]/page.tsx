@@ -18,7 +18,7 @@ import { api, ApiError } from "@/lib/api/client";
 import type { ProjectActivity, ProjectDashboard, SettingsOptions } from "@/lib/api/types";
 import { useOptions } from "@/lib/hooks";
 import { formatDate, formatDateTime, formatNumber, formatPercent } from "@/lib/format";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { MetricStrip, ProgressBar } from "@/components/shared/MetricStrip";
 import { Panel } from "@/components/shared/Panel";
 import { EmptyState, Field, SelectControl, TextInput } from "@/components/shared/Controls";
@@ -32,7 +32,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ProjectForm, projectToFormValues } from "@/features/projects/ProjectForm";
 
 /* -------------------------------------------------------------------------- */
@@ -190,7 +190,7 @@ function ActivityDialog({
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           {error ? (
-            <div className="rounded-[3px] border border-[#f0c9c4] bg-[#fbeae8] px-3 py-2 text-[12.5px] text-[#8f1d14]">
+            <div className="rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-3 py-2 text-[12.5px] text-[#b42318]">
               {error}
             </div>
           ) : null}
@@ -287,7 +287,7 @@ function ActivityDialog({
               rows={2}
               value={values.description}
               onChange={(event) => set("description", event.target.value)}
-              className="w-full rounded-[3px] border border-input bg-white px-2.5 py-1.5 text-[13px] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40"
+              className="w-full rounded-md border border-border-strong bg-white px-2.5 py-1.5 text-[13.5px] placeholder:text-[#8a97a4] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
             />
           </Field>
           <Field label="Remarks" htmlFor="act-remarks">
@@ -296,7 +296,7 @@ function ActivityDialog({
               rows={2}
               value={values.remarks}
               onChange={(event) => set("remarks", event.target.value)}
-              className="w-full rounded-[3px] border border-input bg-white px-2.5 py-1.5 text-[13px] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40"
+              className="w-full rounded-md border border-border-strong bg-white px-2.5 py-1.5 text-[13.5px] placeholder:text-[#8a97a4] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
             />
           </Field>
           <div className="flex justify-end gap-2 border-t border-border pt-3">
@@ -312,6 +312,11 @@ function ActivityDialog({
     </Dialog>
   );
 }
+
+const tabTriggerClass =
+  "rounded-none border-b-2 border-transparent px-2.5 text-[13.5px] font-normal " +
+  "text-muted-foreground transition-colors duration-150 hover:text-foreground after:hidden " +
+  "data-active:border-b-[#245f93] data-active:bg-transparent data-active:font-medium data-active:text-foreground";
 
 /* -------------------------------------------------------------------------- */
 /* Project detail                                                             */
@@ -354,9 +359,9 @@ export default function ProjectDetailPage() {
   if (isLoading) {
     return (
       <div className="space-y-4">
-        <div className="h-16 animate-pulse rounded bg-[#eef1f4]" />
-        <div className="h-24 animate-pulse rounded bg-[#eef1f4]" />
-        <div className="h-64 animate-pulse rounded bg-[#eef1f4]" />
+        <div className="h-16 animate-pulse rounded-lg bg-[#eef1f4]" />
+        <div className="h-24 animate-pulse rounded-lg bg-[#eef1f4]" />
+        <div className="h-64 animate-pulse rounded-lg bg-[#eef1f4]" />
       </div>
     );
   }
@@ -370,7 +375,7 @@ export default function ProjectDetailPage() {
           action={
             <Link
               href="/portal/projects"
-              className="inline-flex h-8 items-center rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               Back to projects
             </Link>
@@ -383,69 +388,65 @@ export default function ProjectDetailPage() {
   const project = data.project;
   const activities = data.activities;
   const measurable = activities.filter((activity) => activity.completion_percent !== null);
+  const targetDays = project.target_date
+    ? Math.round(
+        (new Date(`${project.target_date}T00:00:00`).getTime() - Date.now()) / 86_400_000,
+      )
+    : null;
 
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs
-            items={[
-              { label: "Management Portal", href: "/portal/dashboard" },
-              { label: "All Projects", href: "/portal/projects" },
-              { label: project.project_code },
-            ]}
-          />
-        }
-        title={
-          <span className="flex flex-wrap items-center gap-2.5">
-            <span className="text-primary">{project.project_code}</span>
-            <span className="font-normal text-[#46545f]">{project.project_name}</span>
-            <StatusBadge status={project.status} label={project.status_label} />
-            {project.is_overdue ? <DelayBadge days={0} /> : null}
-          </span>
-        }
+        title={project.project_name}
         subtitle={
-          <>
-            {project.division_name} ({project.division_code}) · {project.category_label}
-            {project.section_name ? ` · ${project.section_name}` : ""}
-          </>
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="num font-medium text-foreground">{project.project_code}</span>
+            <StatusBadge status={project.status} label={project.status_label} />
+            {project.is_overdue && targetDays !== null ? (
+              <DelayBadge days={-targetDays} />
+            ) : null}
+            <span className="text-muted-foreground">
+              {project.division_name} ({project.division_code}) · {project.category_label}
+              {project.section_name ? ` · ${project.section_name}` : ""}
+            </span>
+          </span>
         }
         actions={
           <>
-            <button
-              type="button"
+            {can("dpr.create") && (
+              <Button
+                onClick={() => router.push(`/portal/reports/daily/entry?project=${project.id}`)}
+              >
+                <ClipboardList className="size-3.5" />
+                Record progress
+              </Button>
+            )}
+            {can("excel_import.upload") && (
+              <Button variant="outline" onClick={() => router.push("/portal/reports/excel")}>
+                <FileSpreadsheet className="size-3.5" />
+                Upload Excel
+              </Button>
+            )}
+            {can("projects.edit") && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setEditError(null);
+                  setEditOpen(true);
+                }}
+              >
+                <Pencil className="size-3.5" />
+                Edit
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => void refetch()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
+              aria-label="Refresh project"
             >
-              <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
-            </button>
-            {can("projects.edit") && <button
-              type="button"
-              onClick={() => {
-                setEditError(null);
-                setEditOpen(true);
-              }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-            >
-              <Pencil className="size-3.5" />
-              Edit Project
-            </button>}
-            {can("dpr.create") && <button
-              type="button"
-              onClick={() => router.push(`/portal/reports/daily/entry?project=${project.id}`)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground hover:bg-primary/90"
-            >
-              <ClipboardList className="size-3.5" />
-              Record Daily Progress
-            </button>}
-            {can("excel_import.upload") && <button
-              type="button"
-              onClick={() => router.push("/portal/reports/excel")}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-            >
-              <FileSpreadsheet className="size-3.5" />
-              Upload Excel
-            </button>}
+              <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
+            </Button>
           </>
         }
       />
@@ -496,12 +497,28 @@ export default function ProjectDetailPage() {
       />
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="mb-3">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="activities">Activities</TabsTrigger>
-          {can("dpr.view") && <TabsTrigger value="daily">Daily Progress</TabsTrigger>}
-          {can("weekly.view") && <TabsTrigger value="weekly">Weekly Reports</TabsTrigger>}
-          {can("audit.view") && <TabsTrigger value="history">Activity History</TabsTrigger>}
+        <TabsList variant="line" className="mb-3 gap-2 p-0">
+          <TabsTrigger value="overview" className={tabTriggerClass}>
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="activities" className={tabTriggerClass}>
+            Activities
+          </TabsTrigger>
+          {can("dpr.view") && (
+            <TabsTrigger value="daily" className={tabTriggerClass}>
+              Daily Progress
+            </TabsTrigger>
+          )}
+          {can("weekly.view") && (
+            <TabsTrigger value="weekly" className={tabTriggerClass}>
+              Weekly Reports
+            </TabsTrigger>
+          )}
+          {can("audit.view") && (
+            <TabsTrigger value="history" className={tabTriggerClass}>
+              Activity History
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* ------------------------------ Overview ------------------------------ */}
@@ -532,7 +549,7 @@ export default function ProjectDetailPage() {
                     </tr>
                   ) : (
                     activities.map((activity) => (
-                      <tr key={activity.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                      <tr key={activity.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2.5 pl-4">
                           <div className="font-medium">{activity.activity_name}</div>
                           <div className="text-[11.5px] text-muted-foreground">
@@ -582,28 +599,47 @@ export default function ProjectDetailPage() {
                     <dd className="text-right font-medium">{project.category_label}</dd>
                   </div>
                   <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
-                    <dt className="text-muted-foreground">Priority</dt>
-                    <dd className="text-right font-medium">{project.priority_label}</dd>
+                    <dt className="text-muted-foreground">Responsible officer</dt>
+                    <dd className="text-right font-medium">{project.responsible_officer_name ?? "—"}</dd>
                   </div>
                   <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
                     <dt className="text-muted-foreground">Contractor / agency</dt>
                     <dd className="text-right font-medium">{project.contractor_name ?? "Not assigned"}</dd>
                   </div>
                   <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
-                    <dt className="text-muted-foreground">Railway site supervisor</dt>
-                    <dd className="text-right font-medium">{project.railway_site_supervisor || "—"}</dd>
+                    <dt className="text-muted-foreground">Start date</dt>
+                    <dd className="text-right font-medium num">{formatDate(project.start_date)}</dd>
                   </div>
                   <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
-                    <dt className="text-muted-foreground">Agency site supervisor</dt>
-                    <dd className="text-right font-medium">{project.agency_site_supervisor || "—"}</dd>
+                    <dt className="text-muted-foreground">Target date</dt>
+                    <dd className="flex items-center justify-end gap-1.5 text-right font-medium num">
+                      {formatDate(project.target_date)}
+                      {project.is_overdue && targetDays !== null ? (
+                        <DelayBadge days={-targetDays} />
+                      ) : null}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
+                    <dt className="text-muted-foreground">Current progress</dt>
+                    <dd className="w-40 shrink-0">
+                      <ProgressBar value={data.indicative_progress} showLabel />
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
+                    <dt className="text-muted-foreground">Priority</dt>
+                    <dd className="text-right font-medium">{project.priority_label}</dd>
                   </div>
                   <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
                     <dt className="text-muted-foreground">Section / location</dt>
                     <dd className="text-right font-medium">{project.section_name || "—"}</dd>
                   </div>
+                  <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
+                    <dt className="text-muted-foreground">Railway site supervisor</dt>
+                    <dd className="text-right font-medium">{project.railway_site_supervisor || "—"}</dd>
+                  </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-muted-foreground">Responsible officer</dt>
-                    <dd className="text-right font-medium">{project.responsible_officer_name ?? "—"}</dd>
+                    <dt className="text-muted-foreground">Agency site supervisor</dt>
+                    <dd className="text-right font-medium">{project.agency_site_supervisor || "—"}</dd>
                   </div>
                 </dl>
                 {project.description ? (
@@ -643,7 +679,7 @@ export default function ProjectDetailPage() {
                     </tr>
                   ) : (
                     data.recent_reports.map((report) => (
-                      <tr key={report.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                      <tr key={report.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <TextCell className="num">{formatDate(report.reporting_date)}</TextCell>
                         <TextCell>
                           <StatusBadge status={report.status} label={report.status_label} />
@@ -667,7 +703,7 @@ export default function ProjectDetailPage() {
                     </tr>
                   ) : (
                     data.upcoming_activities.map((row) => (
-                      <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0">
+                      <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2.5 pl-4 text-[12.5px]">{row.activity_name}</td>
                         <TextCell className="num">{formatDate(row.target_date)}</TextCell>
                         <TextCell>
@@ -694,7 +730,7 @@ export default function ProjectDetailPage() {
                     </tr>
                   ) : (
                     data.delayed_activities.map((row) => (
-                      <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0">
+                      <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2.5 pl-4 text-[12.5px]">{row.activity_name}</td>
                         <TextCell className="num">{formatDate(row.target_date)}</TextCell>
                         <TextCell className="num text-[#b42318]">
@@ -747,7 +783,7 @@ export default function ProjectDetailPage() {
                   </tr>
                 ) : (
                   activities.map((activity) => (
-                    <tr key={activity.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                    <tr key={activity.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                       <TextCell className="text-muted-foreground">{activity.activity_code}</TextCell>
                       <td className="px-3 py-2.5">
                         <div className="font-medium">{activity.activity_name}</div>
@@ -837,7 +873,7 @@ export default function ProjectDetailPage() {
                   </tr>
                 ) : (
                   data.recent_reports.map((report) => (
-                    <tr key={report.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                    <tr key={report.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                       <TextCell className="num">{formatDate(report.reporting_date)}</TextCell>
                       <TextCell>
                         <StatusBadge status={report.status} label={report.status_label} />
@@ -904,10 +940,10 @@ export default function ProjectDetailPage() {
                   </tr>
                 ) : (
                   data.history.map((entry) => (
-                    <tr key={entry.id} className="border-b border-[#eef1f4] last:border-0">
+                    <tr key={entry.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                       <TextCell className="num text-muted-foreground">{formatDateTime(entry.created_at)}</TextCell>
                       <TextCell>
-                        <span className="rounded-[3px] border border-border bg-[#f7f9fb] px-1.5 py-0.5 text-[11.5px]">
+                        <span className="rounded-md border border-border bg-secondary px-1.5 py-0.5 text-[11.5px]">
                           {entry.action}
                         </span>
                       </TextCell>

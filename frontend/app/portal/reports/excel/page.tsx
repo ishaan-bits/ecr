@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { UploadStep } from "@/components/excel/UploadStep";
 import { ReviewStep } from "@/components/excel/ReviewStep";
 
@@ -32,16 +32,7 @@ function ExcelImportFlow() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs
-            items={[
-              { label: "Management Portal", href: "/portal/dashboard" },
-              { label: "Daily Progress Reports", href: "/portal/reports/daily" },
-              { label: "Excel Import" },
-            ]}
-          />
-        }
-        title="Excel Import"
+        title="Excel import"
         subtitle="Upload the departmental Daily/Weekly Progress sheet, review the extraction, then confirm"
       />
       {validBatchId ? (

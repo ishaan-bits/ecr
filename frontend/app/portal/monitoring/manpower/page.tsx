@@ -8,11 +8,12 @@ import { api, ApiError } from "@/lib/api/client";
 import type { ManpowerPayload, Option } from "@/lib/api/types";
 import { useDivisions } from "@/lib/hooks";
 import { formatDate, formatNumber } from "@/lib/format";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { MetricStrip } from "@/components/shared/MetricStrip";
 import { Toolbar, SelectControl, EmptyState } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
+import { Button } from "@/components/ui/button";
 
 export default function ManpowerPage() {
   const [division, setDivision] = React.useState("");
@@ -56,19 +57,12 @@ export default function ManpowerPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Manpower" }]} />
-        }
         title="Manpower"
         subtitle="Activity-level manpower deployments reported in daily progress entries"
         actions={
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-          >
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
             Refresh
-          </button>
+          </Button>
         }
       />
 
@@ -93,7 +87,7 @@ export default function ManpowerPage() {
           className="w-40"
           aria-label="Select window"
         />
-        <span className="mb-1.5 ml-auto text-[11.5px] text-muted-foreground">
+        <span className="ml-auto text-[12px] text-muted-foreground">
           {isLoading ? "Loading…" : isFetching ? "Updating…" : `${data?.projects.length ?? 0} projects reporting`}
         </span>
       </Toolbar>
@@ -109,13 +103,9 @@ export default function ManpowerPage() {
             title="Could not load manpower data"
             description={(error as ApiError | Error)?.message}
             action={
-              <button
-                type="button"
-                onClick={() => void refetch()}
-                className="h-8 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-              >
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>
                 Try again
-              </button>
+              </Button>
             }
           />
         </Panel>
@@ -149,38 +139,31 @@ export default function ManpowerPage() {
           />
 
           <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <Panel title="Daily manpower trend" description="Total activity-level manpower reported per day">
+            <Panel title="Daily manpower trend" description="Total manpower (persons) reported per day">
               {chartData.length === 0 ? (
                 <EmptyState title="No manpower entries in this window" description="Manpower is captured on the daily entry sheet." />
               ) : (
                 <div className="h-72 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e6eaee" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e1e6ec" vertical={false} />
                       <XAxis
                         dataKey="date"
-                        tick={{ fontSize: 11, fill: "#5b6b7a" }}
+                        tick={{ fontSize: 11, fill: "#68778a" }}
                         tickLine={false}
-                        axisLine={{ stroke: "#dde3e9" }}
+                        axisLine={{ stroke: "#cdd5df" }}
                       />
                       <YAxis
-                        tick={{ fontSize: 11, fill: "#5b6b7a" }}
+                        tick={{ fontSize: 11, fill: "#68778a" }}
                         tickLine={false}
                         axisLine={false}
                         width={40}
                       />
                       <Tooltip
-                        cursor={{ fill: "#f2f6fa" }}
-                        contentStyle={{
-                          fontSize: 12,
-                          borderRadius: 4,
-                          border: "1px solid #dde3e9",
-                          boxShadow: "0 4px 12px rgba(20,38,56,0.12)",
-                        }}
                         formatter={(value) => [formatNumber(Number(value)), "Manpower"]}
                         labelFormatter={(label) => `Date: ${label}`}
                       />
-                      <Bar dataKey="manpower" fill="#245b89" radius={[2, 2, 0, 0]} maxBarSize={36} />
+                      <Bar dataKey="manpower" fill="#245f93" radius={[2, 2, 0, 0]} maxBarSize={36} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -201,7 +184,7 @@ export default function ManpowerPage() {
                     </tr>
                   ) : (
                     data.projects.map((row) => (
-                      <tr key={row.project_id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                      <tr key={row.project_id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2.5 pl-4">
                           <Link href={`/portal/projects/${row.project_id}`} className="font-medium text-primary hover:underline">
                             {row.project_code}

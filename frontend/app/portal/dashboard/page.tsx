@@ -9,6 +9,7 @@ import type { SessionWorkspace } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { Panel } from "@/components/shared/Panel";
 import { EmptyState } from "@/components/shared/Controls";
+import { Button } from "@/components/ui/button";
 
 interface DashboardMe {
   workspace: SessionWorkspace | null;
@@ -62,13 +63,9 @@ export default function DashboardResolverPage() {
           title="Could not resolve your dashboard"
           description={error}
           action={
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="h-8 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-            >
+            <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
               Try again
-            </button>
+            </Button>
           }
         />
       </Panel>
@@ -85,13 +82,13 @@ export default function DashboardResolverPage() {
         {session?.default_destination ? (
           <Link
             href={session.default_destination}
-            className="inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline"
+            className="inline-flex items-center gap-1 text-[13px] font-medium text-primary transition-colors duration-150 hover:text-primary-hover hover:underline"
           >
             Continue to {session.workspace?.label ?? "dashboard"}{" "}
             <ArrowRight className="size-3.5" />
           </Link>
         ) : (
-          <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
             <LayoutGrid className="size-3.5" /> Preparing your dashboard…
           </span>
         )}

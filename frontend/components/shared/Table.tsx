@@ -14,7 +14,7 @@ export function TableShell({
   return (
     <div
       className={cn(
-        "overflow-auto rounded-[4px] border border-border bg-card",
+        "overflow-auto rounded-lg border border-border bg-card",
         className,
       )}
       style={maxHeight ? { maxHeight } : undefined}
@@ -30,22 +30,31 @@ export function DataTable({
   className,
   stickyHeader = true,
   minWidth,
+  compact = false,
 }: {
   headers: React.ReactNode[];
   children: React.ReactNode;
   className?: string;
   stickyHeader?: boolean;
   minWidth?: number;
+  /** Compact rows (36–40px) for dense operational lists. */
+  compact?: boolean;
 }) {
   return (
-    <table className={cn("w-full border-collapse text-[13px]", className)} style={minWidth ? { minWidth } : undefined}>
+    <table
+      className={cn("w-full border-collapse text-[13.5px]", className)}
+      style={minWidth ? { minWidth } : undefined}
+    >
       <thead className={cn(stickyHeader && "sticky top-0 z-10")}>
-        <tr className="bg-[#f7f9fb]">
+        <tr className="bg-[#f8fafc]">
           {headers.map((header, index) => (
             <th
               key={index}
               scope="col"
-              className="border-b border-border px-3 py-2 text-left text-[11.5px] font-semibold uppercase tracking-[0.03em] text-[#5b6b7a] first:pl-4 last:pr-4"
+              className={cn(
+                "border-b border-border px-3 text-left text-[12.5px] font-semibold text-[#526174] first:pl-4 last:pr-4",
+                compact ? "py-2" : "py-2.5",
+              )}
             >
               {header}
             </th>
@@ -57,12 +66,48 @@ export function DataTable({
   );
 }
 
-export function NumericCell({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <td className={cn("px-3 py-2.5 text-right num", className)}>{children}</td>;
+export function NumericCell({
+  children,
+  className,
+  compact = false,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  compact?: boolean;
+}) {
+  return (
+    <td
+      className={cn(
+        "px-3 text-right num",
+        compact ? "py-2" : "py-2.5",
+        className,
+      )}
+    >
+      {children}
+    </td>
+  );
 }
 
-export function TextCell({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <td className={cn("px-3 py-2.5 align-top", className)}>{children}</td>;
+export function TextCell({
+  children,
+  className,
+  compact = false,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  compact?: boolean;
+}) {
+  return (
+    <td
+      className={cn(
+        "px-3 align-middle",
+        compact ? "py-2" : "py-2.5",
+        className,
+      )}
+    >
+      {children}
+    </td>
+  );
 }
 
 export function RowLink({ href, children }: { href: string; children: React.ReactNode }) {

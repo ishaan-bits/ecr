@@ -2,7 +2,16 @@
 
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Info, Upload, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Info,
+  Upload,
+  XCircle,
+} from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import type {
   ExcelConfirmResult,
@@ -15,17 +24,18 @@ import type {
 import type { Option } from "@/lib/api/types";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { Panel } from "@/components/shared/Panel";
-import { EmptyState, LoadingRows, SelectControl } from "@/components/shared/Controls";
+import { EmptyState, Field, LoadingRows, SelectControl } from "@/components/shared/Controls";
 import { DataTable, TableShell, NumericCell } from "@/components/shared/Table";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
 type Props = { batchId: number; onExit: () => void };
 
 const SEVERITY_META = {
-  error: { icon: XCircle, className: "text-destructive", label: "Blocking" },
-  warning: { icon: AlertTriangle, className: "text-amber-600", label: "Warning" },
-  info: { icon: Info, className: "text-sky-600", label: "Note" },
+  error: { icon: XCircle, className: "text-critical", label: "Blocking" },
+  warning: { icon: AlertTriangle, className: "text-warning", label: "Warning" },
+  info: { icon: Info, className: "text-muted-foreground", label: "Note" },
 } as const;
 
 const DUPLICATE_LABELS: Record<string, string> = {
@@ -36,6 +46,54 @@ const DUPLICATE_LABELS: Record<string, string> = {
   similar: "Similar description",
   incomplete: "Row is incomplete",
 };
+
+/** Editable cell input: pale blue surface, strong border, accent focus ring. */
+const cellInputClass =
+  "h-7 rounded-md border border-border-strong bg-[#f4f8fc] px-1.5 text-right text-[12px] num " +
+  "focus:border-[#245f93] focus:outline-none focus:ring-2 focus:ring-[#245f93]/25 " +
+  "disabled:bg-white disabled:text-muted-foreground";
+
+/* -------------------------------------------------------------------------- */
+/* Step indicator                                                             */
+/* -------------------------------------------------------------------------- */
+
+const WIZARD_STEPS = [
+  { n: 1, label: "Upload" },
+  { n: 2, label: "Review" },
+  { n: 3, label: "Confirm" },
+] as const;
+
+/** Compact "1 Upload · 2 Review · 3 Confirm" progress line. */
+export function StepIndicator({ current }: { current: 1 | 2 | 3 }) {
+  return (
+    <ol
+      aria-label="Import progress"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]"
+    >
+      {WIZARD_STEPS.map((step, index) => {
+        const state = step.n < current ? "done" : step.n === current ? "active" : "upcoming";
+        return (
+          <li key={step.n} className="flex items-center gap-2">
+            {index > 0 ? <span aria-hidden className="h-px w-6 bg-border-strong" /> : null}
+            <span
+              className={cn(
+                "inline-flex items-center gap-1",
+                state === "active" ? "font-semibold text-[#245f93]" : "text-muted-foreground",
+              )}
+            >
+              {state === "done" ? (
+                <Check className="size-3 text-success" aria-hidden />
+              ) : (
+                <span className="num">{step.n}</span>
+              )}
+              {step.label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export function ReviewStep({ batchId, onExit }: Props) {
   const queryClient = useQueryClient();
@@ -110,7 +168,10 @@ export function ReviewStep({ batchId, onExit }: Props) {
 
   function jumpToRow(rowId: string) {
     setHighlightRow(rowId);
-    document.getElementById(`excel-row-${rowId}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    // Defer so the row is rendered even when a view filter would hide it.
+    window.requestAnimationFrame(() => {
+      document.getElementById(`excel-row-${rowId}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
   }
 
   if (isLoading) {
@@ -137,13 +198,10 @@ export function ReviewStep({ batchId, onExit }: Props) {
               : (error as Error)?.message
           }
           action={
-            <button
-              type="button"
-              onClick={onExit}
-              className="h-8 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-            >
+            <Button type="button" variant="outline" onClick={onExit}>
+              <ArrowLeft className="size-4" />
               Back to upload
-            </button>
+            </Button>
           }
         />
       </Panel>
@@ -153,12 +211,13 @@ export function ReviewStep({ batchId, onExit }: Props) {
   if (result) {
     return (
       <div className="space-y-4">
+        <StepIndicator current={3} />
         <Panel
           title="Import complete"
           description={`${result.batch.filename} · ${result.already_imported ? "already imported" : `${result.imported_entries ?? 0} entries written`}`}
         >
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 size-5 text-emerald-600" aria-hidden />
+            <CheckCircle2 className="mt-0.5 size-5 text-success" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="text-[13px] text-foreground">
                 {result.reports.length} daily report{result.reports.length === 1 ? "" : "s"} linked
@@ -167,10 +226,15 @@ export function ReviewStep({ batchId, onExit }: Props) {
                   : ""}
                 .
               </p>
-              <ul className="mt-3 divide-y divide-[#eef1f4] rounded-[3px] border border-border">
+              <ul className="mt-3 divide-y divide-[#eef1f4] rounded-md border border-border">
                 {result.reports.map((report) => (
                   <li key={report.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[12.5px]">
-                    <span className="font-medium">{formatDate(report.date)}</span>
+                    <a
+                      href={`/portal/reports/daily/entry?project=${result.batch.project ?? ""}&date=${report.date}`}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      {formatDate(report.date)}
+                    </a>
                     <span className="text-muted-foreground">
                       {report.entries} entr{report.entries === 1 ? "y" : "ies"}
                       {report.created ? " · created" : " · updated"}
@@ -180,20 +244,16 @@ export function ReviewStep({ batchId, onExit }: Props) {
                 ))}
               </ul>
               <div className="mt-4 flex gap-2">
+                <Button type="button" onClick={onExit}>
+                  <Upload className="size-4" />
+                  Back to uploads
+                </Button>
                 <a
                   href="/portal/reports/daily"
-                  className="inline-flex h-8 items-center rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground hover:bg-primary/90"
+                  className={buttonVariants({ variant: "outline" })}
                 >
                   View daily reports
                 </a>
-                <button
-                  type="button"
-                  onClick={onExit}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-                >
-                  <Upload className="size-4" />
-                  Import another workbook
-                </button>
               </div>
             </div>
           </div>
@@ -209,14 +269,10 @@ export function ReviewStep({ batchId, onExit }: Props) {
           title={readonly.batch.status_label}
           description={`${readonly.batch.filename} · ${readonly.batch.worksheet}`}
           actions={
-            <button
-              type="button"
-              onClick={onExit}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-            >
+            <Button type="button" variant="outline" size="sm" onClick={onExit}>
               <ArrowLeft className="size-4" />
               Back
-            </button>
+            </Button>
           }
         >
           <dl className="grid gap-x-6 gap-y-2 text-[12.5px] sm:grid-cols-2">
@@ -234,7 +290,7 @@ export function ReviewStep({ batchId, onExit }: Props) {
             </div>
           </dl>
           {readonly.reports.length > 0 ? (
-            <ul className="mt-3 divide-y divide-[#eef1f4] rounded-[3px] border border-border">
+            <ul className="mt-3 divide-y divide-[#eef1f4] rounded-md border border-border">
               {readonly.reports.map((report) => (
                 <li key={report.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[12.5px]">
                   <a
@@ -260,6 +316,8 @@ export function ReviewStep({ batchId, onExit }: Props) {
 
   return (
     <div className="space-y-4">
+      <StepIndicator current={2} />
+
       <ActionBar
         preview={preview}
         pending={pending || confirming}
@@ -273,7 +331,7 @@ export function ReviewStep({ batchId, onExit }: Props) {
       {actionError ? (
         <p
           role="alert"
-          className="rounded-[3px] border border-destructive/40 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive"
+          className="rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-3 py-2 text-[12.5px] text-[#b42318]"
         >
           {actionError}
         </p>
@@ -306,7 +364,7 @@ export function ReviewStep({ batchId, onExit }: Props) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Header actions                                                             */
+/* Header actions + summary metadata                                          */
 /* -------------------------------------------------------------------------- */
 
 function ActionBar({
@@ -328,65 +386,105 @@ function ActionBar({
 }) {
   const errors = preview.summary.errors;
   const canConfirm = preview.can_confirm && !pending;
-  return (
-    <div className="flex flex-wrap items-center gap-3 rounded-[4px] border border-border bg-card px-4 py-3">
-      <button
-        type="button"
-        onClick={onExit}
-        className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-      >
-        <ArrowLeft className="size-4" />
-        Uploads
-      </button>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="truncate text-[13px] font-semibold">{preview.batch.filename}</span>
-          <span className="rounded-[3px] bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+  const includedRows = preview.rows.filter((row) => row.include).length;
+  const reviewCount = preview.rows.filter((row) => row.status !== "ok").length;
+
+  const metadata: { label: string; value: React.ReactNode }[] = [
+    {
+      label: "Workbook",
+      value: (
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-medium">{preview.batch.filename}</span>
+          <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[11px] text-muted-foreground">
             {preview.batch.worksheet}
           </span>
-          <StatusBadge status={preview.batch.status} label={preview.batch.status_label} />
-        </div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[11.5px] text-muted-foreground">
-          <span>
-            {formatDate(preview.period.start)} – {formatDate(preview.period.end)}
+        </span>
+      ),
+    },
+    {
+      label: "Project",
+      value: preview.project ? (
+        <span className="font-medium">
+          {preview.project.project_code} · {preview.project.project_name}
+        </span>
+      ) : (
+        <span className="text-muted-foreground">Not matched yet</span>
+      ),
+    },
+    {
+      label: "Reporting week",
+      value: (
+        <span className="num font-medium">
+          {formatDate(preview.period.start)} – {formatDate(preview.period.end)}
+        </span>
+      ),
+    },
+    {
+      label: "Rows detected",
+      value: <span className="num font-medium">{preview.summary.activities}</span>,
+    },
+    {
+      label: "Items requiring review",
+      value: (
+        <span className={cn("num font-medium", reviewCount > 0 ? "text-critical" : "text-success")}>
+          {reviewCount}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <div className="rounded-lg border border-border bg-card">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <Button type="button" variant="outline" size="sm" onClick={onExit}>
+          <ArrowLeft className="size-4" />
+          Uploads
+        </Button>
+        <StatusBadge status={preview.batch.status} label={preview.batch.status_label} />
+        <div className="min-w-0 flex-1" />
+
+        {preview.can_initialize_opening ? (
+          <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={initOpening}
+              onChange={(event) => onInitOpeningChange(event.target.checked)}
+              className="size-4 accent-primary"
+            />
+            Initialize opening balances
+          </label>
+        ) : null}
+
+        <span className="num text-[12px] text-muted-foreground">
+          {includedRows} rows · {preview.summary.days_selected} dates ·{" "}
+          <span className={errors > 0 ? "font-medium text-critical" : "font-medium text-success"}>
+            {errors} blocking
           </span>
-          <span className={cn(errors > 0 ? "font-medium text-destructive" : "text-emerald-600")}>
-            {errors > 0 ? `${errors} blocking issue${errors === 1 ? "" : "s"}` : "No blocking issues"}
-          </span>
-          {preview.summary.warnings > 0 ? <span>{preview.summary.warnings} warnings</span> : null}
-        </div>
+        </span>
+
+        <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={pending}>
+          Cancel upload
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          onClick={onConfirm}
+          disabled={!canConfirm}
+          title={errors > 0 ? "Resolve blocking issues first" : undefined}
+        >
+          <CheckCircle2 className="size-4" />
+          {pending ? "Working…" : "Confirm import"}
+        </Button>
       </div>
 
-      {preview.can_initialize_opening ? (
-        <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={initOpening}
-            onChange={(event) => onInitOpeningChange(event.target.checked)}
-            className="size-3.5 accent-primary"
-          />
-          Initialize opening balances
-        </label>
-      ) : null}
-
-      <button
-        type="button"
-        onClick={onCancel}
-        disabled={pending}
-        className="h-8 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium text-muted-foreground hover:bg-muted disabled:opacity-50"
-      >
-        Cancel upload
-      </button>
-      <button
-        type="button"
-        onClick={onConfirm}
-        disabled={!canConfirm}
-        title={errors > 0 ? "Resolve blocking issues first" : undefined}
-        className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-primary px-3.5 text-[12.5px] font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        <CheckCircle2 className="size-4" />
-        {pending ? "Working…" : "Confirm import"}
-      </button>
+      <dl className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border px-4 py-2.5">
+        {metadata.map((item) => (
+          <div key={item.label} className="min-w-0">
+            <dt className="text-[12px] text-[#68778a]">{item.label}</dt>
+            <dd className="text-[13px] text-foreground">{item.value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
@@ -439,9 +537,9 @@ function SummaryPanel({
       description={preview.template.title || preview.template.project_identifier}
     >
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
-          Project
+        <Field label="Project" htmlFor="excel-project">
           <SelectControl
+            id="excel-project"
             value={preview.project ? String(preview.project.id) : ""}
             onChange={(value) => void onPatch({ project_id: value ? Number(value) : null })}
             options={projectOptions}
@@ -449,18 +547,17 @@ function SummaryPanel({
             className="w-72"
             aria-label="Project for this workbook"
           />
-        </label>
+        </Field>
 
-        <div className="flex flex-col gap-1 text-[12px] text-muted-foreground">
-          Reporting days
+        <Field label="Reporting days">
           <div className="flex flex-wrap gap-1.5">
             {days.map((day) => (
               <label
                 key={day.date}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded-[3px] border px-2 py-1 text-[12px]",
+                  "inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[12px]",
                   day.selected
-                    ? "border-primary/50 bg-primary/5 text-foreground"
+                    ? "border-[#cfdff0] bg-[#eff6fc] text-foreground"
                     : "border-border bg-white text-muted-foreground",
                   pending && "pointer-events-none opacity-60",
                 )}
@@ -470,27 +567,23 @@ function SummaryPanel({
                   type="checkbox"
                   checked={day.selected}
                   onChange={(event) => toggleDay(day.date, event.target.checked)}
-                  className="size-3 accent-primary"
+                  className="size-3.5 accent-primary"
                 />
-                <span className="font-medium">{formatDate(day.date)}</span>
-                {day.reported ? <span className="text-emerald-600">•</span> : null}
+                <span className="font-medium num">{formatDate(day.date)}</span>
+                {day.reported ? <span className="text-success">•</span> : null}
               </label>
             ))}
           </div>
-        </div>
+        </Field>
 
         <dl className="ml-auto flex gap-5 text-[12px]">
           <div>
-            <dt className="text-muted-foreground">Rows</dt>
-            <dd className="text-[15px] font-semibold">{preview.summary.activities}</dd>
+            <dt className="text-[#68778a]">Matched</dt>
+            <dd className="num text-[15px] font-semibold">{preview.summary.activities_matched}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Matched</dt>
-            <dd className="text-[15px] font-semibold">{preview.summary.activities_matched}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Days selected</dt>
-            <dd className="text-[15px] font-semibold">
+            <dt className="text-[#68778a]">Days selected</dt>
+            <dd className="num text-[15px] font-semibold">
               {preview.summary.days_selected}/{preview.summary.days_total}
             </dd>
           </div>
@@ -511,40 +604,86 @@ function IssuesPanel({
   issues: ExcelPreview["issues"];
   onJump: (rowId: string) => void;
 }) {
+  const [open, setOpen] = React.useState(() => issues.some((issue) => issue.severity === "error"));
+
+  const counts = {
+    error: issues.filter((issue) => issue.severity === "error").length,
+    warning: issues.filter((issue) => issue.severity === "warning").length,
+    info: issues.filter((issue) => issue.severity === "info").length,
+  };
+  const summaryParts = [
+    counts.error > 0 ? `${counts.error} blocking` : null,
+    counts.warning > 0 ? `${counts.warning} warning${counts.warning === 1 ? "" : "s"}` : null,
+    counts.info > 0 ? `${counts.info} note${counts.info === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
+
   const order = { error: 0, warning: 1, info: 2 } as const;
   const sorted = [...issues].sort((a, b) => order[a.severity] - order[b.severity]);
+
   return (
     <Panel
-      title={`Issues (${issues.length})`}
-      description="Blocking issues must be resolved before the import can be confirmed."
+      title={
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          className="inline-flex items-center gap-1.5 rounded text-[13.5px] font-semibold text-foreground hover:text-primary"
+        >
+          <ChevronRight
+            className={cn("size-3.5 text-muted-foreground transition-transform", open && "rotate-90")}
+            aria-hidden
+          />
+          Issues ({issues.length})
+        </button>
+      }
+      description={open ? "Blocking issues must be resolved before the import can be confirmed." : undefined}
+      actions={
+        <span className="text-[12px] text-muted-foreground">{summaryParts.join(" · ")}</span>
+      }
       bodyClassName="p-0"
     >
-      <ul className="max-h-72 divide-y divide-[#eef1f4] overflow-y-auto">
-        {sorted.map((issue, index) => {
-          const meta = SEVERITY_META[issue.severity];
-          const Icon = meta.icon;
-          return (
-            <li key={`${issue.code}-${issue.row_id ?? issue.source_row ?? index}`} className="flex gap-3 px-4 py-2.5">
-              <Icon className={cn("mt-0.5 size-4 shrink-0", meta.className)} aria-hidden />
-              <div className="min-w-0 flex-1">
-                <p className="text-[12.5px] text-foreground">{issue.message}</p>
-                {issue.resolution ? (
-                  <p className="mt-0.5 text-[11.5px] text-muted-foreground">{issue.resolution}</p>
+      {open ? (
+        <ul className="max-h-72 divide-y divide-[#eef1f4] overflow-y-auto">
+          {sorted.map((issue, index) => {
+            const meta = SEVERITY_META[issue.severity];
+            const Icon = meta.icon;
+            return (
+              <li
+                key={`${issue.code}-${issue.row_id ?? issue.source_row ?? index}`}
+                className={cn(
+                  "flex gap-3 px-4 py-2.5",
+                  issue.severity === "error" && "bg-[#fef1f0]",
+                  issue.severity === "warning" && "bg-[#fff7e6]",
+                )}
+              >
+                <Icon className={cn("mt-0.5 size-4 shrink-0", meta.className)} aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={cn(
+                      "text-[12.5px]",
+                      issue.severity === "error" ? "text-critical" : "text-foreground",
+                    )}
+                  >
+                    {issue.message}
+                  </p>
+                  {issue.resolution ? (
+                    <p className="mt-0.5 text-[11.5px] text-muted-foreground">{issue.resolution}</p>
+                  ) : null}
+                </div>
+                {issue.row_id ? (
+                  <button
+                    type="button"
+                    onClick={() => onJump(issue.row_id as string)}
+                    className="shrink-0 text-[12px] font-medium text-primary hover:underline"
+                  >
+                    Show row
+                  </button>
                 ) : null}
-              </div>
-              {issue.row_id ? (
-                <button
-                  type="button"
-                  onClick={() => onJump(issue.row_id as string)}
-                  className="shrink-0 text-[12px] font-medium text-primary hover:underline"
-                >
-                  Show row
-                </button>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
     </Panel>
   );
 }
@@ -581,14 +720,15 @@ function ConflictsPanel({
                 {conflict.existing ?? "—"} ({conflict.report_status})
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               disabled={pending}
               onClick={() => void onPatch({ conflict_resolutions: { [conflict.key]: "keep_existing" } })}
-              className="h-7 rounded-[3px] border border-border bg-white px-2.5 text-[12px] font-medium hover:bg-muted disabled:opacity-50"
             >
               Keep existing value
-            </button>
+            </Button>
           </li>
         ))}
         {kept.map((item) => (
@@ -599,16 +739,17 @@ function ConflictsPanel({
                 {formatDate(item.date)} · keeping stored {item.existing ?? "—"} (imported value {item.uploaded ?? "—"} skipped)
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               disabled={pending}
               onClick={() =>
                 void onPatch({ conflict_resolutions: { [`${item.activity_id}|${item.date}`]: "" } })
               }
-              className="h-7 rounded-[3px] border border-border bg-white px-2.5 text-[12px] font-medium text-muted-foreground hover:bg-muted disabled:opacity-50"
             >
               Use uploaded value instead
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -619,6 +760,8 @@ function ConflictsPanel({
 /* -------------------------------------------------------------------------- */
 /* Rows                                                                       */
 /* -------------------------------------------------------------------------- */
+
+type RowView = "all" | "review" | "unmatched" | "duplicates";
 
 function RowsPanel({
   preview,
@@ -635,6 +778,7 @@ function RowsPanel({
 }) {
   const activityOptions = React.useMemo(() => preview.activity_candidates, [preview.activity_candidates]);
   const disabled = !editable || pending;
+  const [view, setView] = React.useState<RowView>("all");
 
   function optionsFor(row: ExcelRow): Option[] {
     const map = new Map<number, string>();
@@ -657,181 +801,244 @@ function RowsPanel({
   }
 
   const dayCount = preview.period.days.length || 7;
+  const rows = preview.rows;
+
+  const views: { key: RowView; label: string; count: number }[] = [
+    { key: "all", label: "All rows", count: rows.length },
+    { key: "review", label: "Requires review", count: rows.filter((row) => row.status !== "ok").length },
+    { key: "unmatched", label: "Unmatched", count: rows.filter((row) => row.activity_id === null).length },
+    { key: "duplicates", label: "Duplicates", count: rows.filter((row) => row.duplicate_class !== "").length },
+  ];
+
+  const filtered = rows.filter((row) => {
+    // Always keep the row targeted by "Show row" visible.
+    if (row.row_id === highlightRow) return true;
+    if (view === "review") return row.status !== "ok";
+    if (view === "unmatched") return row.activity_id === null;
+    if (view === "duplicates") return row.duplicate_class !== "";
+    return true;
+  });
+
+  const headers = [
+    "",
+    "Sl",
+    "Description",
+    "Activity match",
+    "Scope",
+    "Opening",
+    ...preview.period.days.map((day, index) => `D${index + 1}`),
+    "Total",
+    "State",
+    "Duplicates",
+    "Remarks",
+  ];
 
   return (
     <Panel
-      title={`Extracted rows (${preview.rows.length})`}
+      title={`Extracted rows (${rows.length})`}
       description="Edit quantities, map activities and decide which rows to import. Changes save automatically."
       flush
     >
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2">
+        {views.map((item) => {
+          const active = view === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setView(item.key)}
+              aria-pressed={active}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12.5px] font-medium transition-colors",
+                active
+                  ? "border-[#cfdff0] bg-[#eff6fc] text-[#245f93]"
+                  : "border-border-strong bg-white text-foreground hover:bg-[#f4f7fa]",
+              )}
+            >
+              {item.label}
+              <span className={cn("num text-[11.5px]", active ? "text-[#245f93]" : "text-muted-foreground")}>
+                {item.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="overflow-x-auto">
-        <TableShell>
-          <DataTable
-            headers={[
-              "",
-              "Sl",
-              "Description",
-              "Activity match",
-              "Scope",
-              "Opening",
-              ...preview.period.days.map((day, index) => `D${index + 1}`),
-              "Total",
-              "State",
-              "Duplicates",
-              "Remarks",
-            ]}
-            minWidth={1760}
-          >
-            {preview.rows.map((row) => (
-              <tr
-                key={row.row_id}
-                id={`excel-row-${row.row_id}`}
-                className={cn(
-                  "border-b border-[#eef1f4] last:border-0",
-                  highlightRow === row.row_id ? "bg-primary/10" : "hover:bg-[#f7f9fb]",
-                  !row.include && "opacity-55",
-                )}
-              >
-                <td className="px-2 py-1.5 text-center">
-                  <input
-                    type="checkbox"
-                    checked={row.include}
-                    disabled={disabled}
-                    onChange={(event) => patchRow(row, { include: event.target.checked })}
-                    className="size-3.5 accent-primary"
-                    aria-label={`Include row ${row.serial ?? row.source_row}`}
-                  />
-                </td>
-                <td className="px-2 py-1.5 text-[12px] text-muted-foreground">{row.serial ?? "—"}</td>
-                <td className="max-w-56 px-2 py-1.5">
-                  <div className="truncate text-[12.5px] font-medium" title={row.description ?? ""}>
-                    {row.description ?? "—"}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Row {row.source_row ?? "—"}
-                    {row.unit_hint ? ` · ${row.unit_hint}` : ""}
-                    {row.tdc_date ? ` · TDC ${formatDate(row.tdc_date)}` : ""}
-                    {row.tdc_text ? ` · ${row.tdc_text}` : ""}
-                  </div>
-                </td>
-                <td className="px-2 py-1.5">
-                  <SelectControl
-                    value={row.activity_id ? String(row.activity_id) : ""}
-                    onChange={(value) => patchRow(row, { activity_id: value ? Number(value) : null })}
-                    options={optionsFor(row)}
-                    placeholder={row.match_status === "unmatched" ? "Unmatched…" : "—"}
-                    className="h-7 w-56 text-[12px]"
-                    aria-label={`Activity for row ${row.serial ?? row.source_row}`}
-                  />
-                  {row.unit_mismatch ? (
-                    <div className="mt-0.5 text-[10.5px] font-medium text-amber-600">Unit mismatch</div>
-                  ) : null}
-                </td>
-                <td className="px-1 py-1.5">
-                  <input
-                    defaultValue={row.total_scope ?? ""}
-                    disabled={disabled}
-                    onBlur={(event) => {
-                      const value = event.target.value.trim();
-                      if (value !== (row.total_scope ?? "")) patchRow(row, { total_scope: value || null });
-                    }}
-                    className="h-7 w-16 rounded-[3px] border border-input bg-white px-1.5 text-right text-[12px] focus:border-primary focus:outline-none disabled:bg-muted"
-                    aria-label={`Total scope for row ${row.serial ?? row.source_row}`}
-                  />
-                </td>
-                <td className="px-1 py-1.5">
-                  <input
-                    defaultValue={row.opening_cumulative ?? ""}
-                    disabled={disabled}
-                    onBlur={(event) => {
-                      const value = event.target.value.trim();
-                      if (value !== (row.opening_cumulative ?? "")) patchRow(row, { opening_cumulative: value || null });
-                    }}
-                    className="h-7 w-16 rounded-[3px] border border-input bg-white px-1.5 text-right text-[12px] focus:border-primary focus:outline-none disabled:bg-muted"
-                    aria-label={`Opening cumulative for row ${row.serial ?? row.source_row}`}
-                  />
-                </td>
-                {row.daily.slice(0, dayCount).map((cell, index) => (
-                  <td key={cell.index} className="px-1 py-1.5">
-                    <input
-                      defaultValue={cell.value ?? ""}
-                      disabled={disabled}
-                      placeholder="—"
-                      onBlur={(event) => {
-                        const value = event.target.value.trim();
-                        if (value !== (cell.value ?? "")) {
-                          patchRow(row, { daily: { [String(index)]: value === "" ? null : value } });
-                        }
-                      }}
-                      className="h-7 w-14 rounded-[3px] border border-input bg-white px-1.5 text-right text-[12px] focus:border-primary focus:outline-none disabled:bg-muted"
-                      aria-label={`Day ${index + 1} for row ${row.serial ?? row.source_row}`}
-                    />
-                  </td>
-                ))}
-                <NumericCell className="px-2 py-1.5 text-[12px]">{row.weekly_total}</NumericCell>
-                <td className="px-2 py-1.5">
-                  <span
-                    title={
-                      row.status === "error"
-                        ? "Has blocking issues — see the issues list"
-                        : row.status === "warning"
-                          ? "Has warnings"
-                          : "No issues"
-                    }
-                    className={cn(
-                      "inline-block size-2.5 rounded-full",
-                      row.status === "error" ? "bg-destructive" : row.status === "warning" ? "bg-amber-500" : "bg-emerald-500",
-                    )}
-                  />
-                </td>
-                <td className="px-2 py-1.5">
-                  {row.duplicate_class ? (
-                    <div className="space-y-1">
-                      <SelectControl
-                        value={row.duplicate_resolution}
-                        onChange={(value) =>
-                          patchRow(row, { duplicate_resolution: value as "" | "use" | "ignore" | "map" })
-                        }
-                        options={[
-                          { value: "", label: "Decide…" },
-                          { value: "use", label: "Use this row" },
-                          { value: "map", label: "Use & map activity" },
-                          { value: "ignore", label: "Ignore this row" },
-                        ]}
-                        className="h-7 w-36 text-[12px]"
-                        aria-label={`Duplicate handling for row ${row.serial ?? row.source_row}`}
-                      />
-                      <div className="text-[10.5px] text-muted-foreground" title={row.duplicate_class}>
-                        {DUPLICATE_LABELS[row.duplicate_class] ?? row.duplicate_class}
-                        {row.duplicate_with_rows.length > 0
-                          ? ` (row ${row.duplicate_with_rows.join(", ")})`
-                          : ""}
-                      </div>
-                    </div>
-                  ) : (
-                    <span className="text-[11.5px] text-muted-foreground">—</span>
-                  )}
-                </td>
-                <td className="px-2 py-1.5">
-                  <input
-                    defaultValue={row.remarks}
-                    disabled={disabled}
-                    placeholder="—"
-                    maxLength={500}
-                    onBlur={(event) => {
-                      const value = event.target.value;
-                      if (value !== row.remarks) patchRow(row, { remarks: value });
-                    }}
-                    className="h-7 w-36 rounded-[3px] border border-input bg-white px-1.5 text-[12px] focus:border-primary focus:outline-none disabled:bg-muted"
-                    aria-label={`Remarks for row ${row.serial ?? row.source_row}`}
+        <TableShell className="border-0 rounded-none">
+          <DataTable headers={headers} minWidth={1760}>
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={headers.length}>
+                  <EmptyState
+                    title="No rows in this view"
+                    description="Switch the view filter to see the other extracted rows."
                   />
                 </td>
               </tr>
-            ))}
+            ) : (
+              filtered.map((row) => (
+                <tr
+                  key={row.row_id}
+                  id={`excel-row-${row.row_id}`}
+                  className={cn(
+                    "border-b border-b-[#eef1f4] last:border-0",
+                    highlightRow === row.row_id
+                      ? "bg-primary/10"
+                      : row.status === "error"
+                        ? "bg-[#fef1f0]/40"
+                        : row.status === "warning"
+                          ? "bg-[#fff7e6]/40"
+                          : "hover:bg-[#f8fafc]",
+                    row.status === "error" && "border-l-2 border-l-[#b42318]",
+                    !row.include && "opacity-55",
+                  )}
+                >
+                  <td className="px-2 py-1.5 text-center">
+                    <input
+                      type="checkbox"
+                      checked={row.include}
+                      disabled={disabled}
+                      onChange={(event) => patchRow(row, { include: event.target.checked })}
+                      className="size-3.5 accent-primary"
+                      aria-label={`Include row ${row.serial ?? row.source_row}`}
+                    />
+                  </td>
+                  <td className="px-2 py-1.5 text-[12px] text-muted-foreground num">{row.serial ?? "—"}</td>
+                  <td className="max-w-56 px-2 py-1.5">
+                    <div className="truncate text-[12.5px] font-medium" title={row.description ?? ""}>
+                      {row.description ?? "—"}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Row {row.source_row ?? "—"}
+                      {row.unit_hint ? ` · ${row.unit_hint}` : ""}
+                      {row.tdc_date ? ` · TDC ${formatDate(row.tdc_date)}` : ""}
+                      {row.tdc_text ? ` · ${row.tdc_text}` : ""}
+                    </div>
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <SelectControl
+                      value={row.activity_id ? String(row.activity_id) : ""}
+                      onChange={(value) => patchRow(row, { activity_id: value ? Number(value) : null })}
+                      options={optionsFor(row)}
+                      placeholder={row.match_status === "unmatched" ? "Unmatched…" : "—"}
+                      className={cn("h-7 w-56 text-[12px]", !disabled && "bg-[#f4f8fc]")}
+                      aria-label={`Activity for row ${row.serial ?? row.source_row}`}
+                    />
+                    {row.unit_mismatch ? (
+                      <div className="mt-0.5 text-[10.5px] font-medium text-warning">Unit mismatch</div>
+                    ) : null}
+                  </td>
+                  <td className="px-1 py-1.5">
+                    <input
+                      defaultValue={row.total_scope ?? ""}
+                      disabled={disabled}
+                      onBlur={(event) => {
+                        const value = event.target.value.trim();
+                        if (value !== (row.total_scope ?? "")) patchRow(row, { total_scope: value || null });
+                      }}
+                      className={cn(cellInputClass, "w-16")}
+                      aria-label={`Total scope for row ${row.serial ?? row.source_row}`}
+                    />
+                  </td>
+                  <td className="px-1 py-1.5">
+                    <input
+                      defaultValue={row.opening_cumulative ?? ""}
+                      disabled={disabled}
+                      onBlur={(event) => {
+                        const value = event.target.value.trim();
+                        if (value !== (row.opening_cumulative ?? "")) patchRow(row, { opening_cumulative: value || null });
+                      }}
+                      className={cn(cellInputClass, "w-16")}
+                      aria-label={`Opening cumulative for row ${row.serial ?? row.source_row}`}
+                    />
+                  </td>
+                  {row.daily.slice(0, dayCount).map((cell, index) => (
+                    <td key={cell.index} className="px-1 py-1.5">
+                      <input
+                        defaultValue={cell.value ?? ""}
+                        disabled={disabled}
+                        placeholder="—"
+                        onBlur={(event) => {
+                          const value = event.target.value.trim();
+                          if (value !== (cell.value ?? "")) {
+                            patchRow(row, { daily: { [String(index)]: value === "" ? null : value } });
+                          }
+                        }}
+                        className={cn(cellInputClass, "w-14")}
+                        aria-label={`Day ${index + 1} for row ${row.serial ?? row.source_row}`}
+                      />
+                    </td>
+                  ))}
+                  <NumericCell className="px-2 py-1.5 text-[12px]">{row.weekly_total}</NumericCell>
+                  <td className="px-2 py-1.5">
+                    <span
+                      title={
+                        row.status === "error"
+                          ? "Has blocking issues — see the issues list"
+                          : row.status === "warning"
+                            ? "Has warnings"
+                            : "No issues"
+                      }
+                      className={cn(
+                        "inline-block size-2.5 rounded-full",
+                        row.status === "error"
+                          ? "bg-critical"
+                          : row.status === "warning"
+                            ? "bg-warning"
+                            : "bg-success",
+                      )}
+                    />
+                  </td>
+                  <td className="px-2 py-1.5">
+                    {row.duplicate_class ? (
+                      <div className="space-y-1">
+                        <SelectControl
+                          value={row.duplicate_resolution}
+                          onChange={(value) =>
+                            patchRow(row, { duplicate_resolution: value as "" | "use" | "ignore" | "map" })
+                          }
+                          options={[
+                            { value: "", label: "Decide…" },
+                            { value: "use", label: "Use this row" },
+                            { value: "map", label: "Use & map activity" },
+                            { value: "ignore", label: "Ignore this row" },
+                          ]}
+                          className={cn("h-7 w-36 text-[12px]", !disabled && "bg-[#f4f8fc]")}
+                          aria-label={`Duplicate handling for row ${row.serial ?? row.source_row}`}
+                        />
+                        <div className="text-[10.5px] text-muted-foreground" title={row.duplicate_class}>
+                          {DUPLICATE_LABELS[row.duplicate_class] ?? row.duplicate_class}
+                          {row.duplicate_with_rows.length > 0
+                            ? ` (row ${row.duplicate_with_rows.join(", ")})`
+                            : ""}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-[11.5px] text-muted-foreground">—</span>
+                    )}
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <input
+                      defaultValue={row.remarks}
+                      disabled={disabled}
+                      placeholder="—"
+                      maxLength={500}
+                      onBlur={(event) => {
+                        const value = event.target.value;
+                        if (value !== row.remarks) patchRow(row, { remarks: value });
+                      }}
+                      className={cn(cellInputClass, "w-36 px-2 text-left")}
+                      aria-label={`Remarks for row ${row.serial ?? row.source_row}`}
+                    />
+                  </td>
+                </tr>
+              ))
+            )}
           </DataTable>
         </TableShell>
       </div>
-      {preview.rows.length === 0 ? (
+      {rows.length === 0 ? (
         <div className="p-4">
           <EmptyState title="No activity rows found" description="The sheet did not contain a recognisable item table." />
         </div>
@@ -862,13 +1069,13 @@ function ManpowerPanel({
         <div className="p-4 text-[12.5px] text-muted-foreground">No manpower block found in the sheet.</div>
       ) : (
         <div className="overflow-x-auto">
-          <TableShell>
+          <TableShell className="border-0 rounded-none">
             <DataTable
               headers={["Category", ...preview.period.days.map((_, index) => `D${index + 1}`)]}
               minWidth={640}
             >
               {preview.manpower.map((row) => (
-                <tr key={row.category} className="border-b border-[#eef1f4] last:border-0">
+                <tr key={row.category} className="border-b border-b-[#eef1f4] last:border-0">
                   <td className="px-3 py-1.5">
                     <div className="text-[12.5px] font-medium">{row.label}</div>
                     <div className="text-[11px] text-muted-foreground">{row.category}</div>
@@ -892,7 +1099,7 @@ function ManpowerPanel({
                             },
                           });
                         }}
-                        className="h-7 w-14 rounded-[3px] border border-input bg-white px-1.5 text-right text-[12px] focus:border-primary focus:outline-none disabled:bg-muted"
+                        className={cn(cellInputClass, "w-14")}
                         aria-label={`${row.label} day ${index + 1}`}
                       />
                     </td>
@@ -927,9 +1134,13 @@ function AgencyPanel({
       ) : (
         <div className="space-y-3">
           {entries.map(([key, value]) => (
-            <label key={key} className="block text-[12px] text-muted-foreground">
-              {key.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())}
+            <Field
+              key={key}
+              htmlFor={`agency-${key}`}
+              label={key.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())}
+            >
               <input
+                id={`agency-${key}`}
                 defaultValue={value}
                 disabled={disabled}
                 maxLength={300}
@@ -937,7 +1148,7 @@ function AgencyPanel({
                   const next = event.target.value;
                   if (next !== value) void onPatch({ agency: { [key]: next } });
                 }}
-                className="mt-1 h-8 w-full rounded-[3px] border border-input bg-white px-2 text-[12.5px] text-foreground focus:border-primary focus:outline-none disabled:bg-muted"
+                className="h-8 w-full rounded-md border border-border-strong bg-[#f4f8fc] px-2 text-[12.5px] text-foreground focus:border-[#245f93] focus:outline-none focus:ring-2 focus:ring-[#245f93]/25 disabled:bg-white disabled:text-muted-foreground"
               />
               {preview.agency.parsed[key] ? (
                 <span className="mt-0.5 block text-[11px]">
@@ -945,7 +1156,7 @@ function AgencyPanel({
                   {preview.agency.parsed[key].phone ? ` · ${preview.agency.parsed[key].phone}` : ""}
                 </span>
               ) : null}
-            </label>
+            </Field>
           ))}
         </div>
       )}

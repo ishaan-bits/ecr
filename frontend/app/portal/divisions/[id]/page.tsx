@@ -10,12 +10,13 @@ import { api } from "@/lib/api/client";
 import type { DivisionDashboard } from "@/lib/api/types";
 import { useOptions } from "@/lib/hooks";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { MetricStrip, ProgressBar } from "@/components/shared/MetricStrip";
 import { Panel } from "@/components/shared/Panel";
 import { Toolbar, SelectControl, EmptyState } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
 import { StatusBadge, DelayBadge } from "@/components/shared/StatusBadge";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 export default function DivisionDetailPage() {
   const params = useParams<{ id: string }>();
@@ -49,11 +50,11 @@ export default function DivisionDetailPage() {
         <EmptyState
           title="Could not load this division"
           description={(error as Error)?.message ?? "Division not found."}
-          action={
-            <Link href="/portal/divisions" className="h-8 inline-flex items-center rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground">
-              Back to divisions
-            </Link>
-          }
+            action={
+              <Link href="/portal/divisions" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Back to divisions
+              </Link>
+            }
         />
       </Panel>
     );
@@ -64,15 +65,6 @@ export default function DivisionDetailPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs
-            items={[
-              { label: "Management Portal", href: "/portal/dashboard" },
-              { label: "Divisions", href: "/portal/divisions" },
-              { label: division.name },
-            ]}
-          />
-        }
         title={division.name}
         subtitle={
           <>
@@ -82,17 +74,18 @@ export default function DivisionDetailPage() {
         }
         actions={
           <>
-            <span className="text-[11.5px] text-muted-foreground">
+            <span className="text-[12px] text-muted-foreground num">
               {formatDateTime(data.generated_at)}
             </span>
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => void refetch()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
+              aria-label="Refresh division dashboard"
             >
               <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
               Refresh
-            </button>
+            </Button>
           </>
         }
       />
@@ -100,7 +93,7 @@ export default function DivisionDetailPage() {
       <ReviewLinks division={division.id} />
       <Toolbar>
         <div className="flex flex-col gap-1">
-          <label htmlFor="div-category" className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+          <label htmlFor="div-category" className="text-[12px] font-medium text-[#526174]">
             Category
           </label>
           <SelectControl
@@ -113,7 +106,7 @@ export default function DivisionDetailPage() {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor="div-status" className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+          <label htmlFor="div-status" className="text-[12px] font-medium text-[#526174]">
             Status
           </label>
           <SelectControl
@@ -196,7 +189,7 @@ export default function DivisionDetailPage() {
                 </tr>
               ) : (
                 data.projects.map((project) => (
-                  <tr key={project.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                  <tr key={project.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                     <td className="px-3 py-2.5 pl-4">
                       <Link href={`/portal/projects/${project.id}`} className="font-medium text-primary underline-offset-2 hover:underline">
                         {project.project_code}
@@ -212,7 +205,9 @@ export default function DivisionDetailPage() {
                         </span>
                       ) : null}
                     </TextCell>
-                    <TextCell className="text-muted-foreground">{project.priority}</TextCell>
+                    <TextCell>
+                      <StatusBadge status={project.priority} />
+                    </TextCell>
                     <TextCell className="num">{formatDate(project.target_date)}</TextCell>
                     <td className="w-40 px-3 py-2.5">
                       <ProgressBar value={project.indicative_progress} showLabel />
@@ -241,7 +236,7 @@ export default function DivisionDetailPage() {
                 ))}
             </ul>
             <div className="mt-4 border-t border-dashed border-border pt-3">
-              <h3 className="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+              <h3 className="mb-2 text-[12.5px] font-medium text-[#526174]">
                 Manpower reported
               </h3>
               <p className="text-[21px] font-semibold num">
@@ -268,7 +263,7 @@ export default function DivisionDetailPage() {
                 </tr>
               ) : (
                 data.upcoming_deadlines.map((row) => (
-                  <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                  <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                     <td className="px-3 py-2.5 pl-4">
                       <Link href={`/portal/projects/${row.id}`} className="font-medium text-primary hover:underline">
                         {row.project_code}
@@ -296,7 +291,7 @@ export default function DivisionDetailPage() {
                 </tr>
               ) : (
                 data.delayed_activities.map((row) => (
-                  <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                  <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                     <td className="px-3 py-2.5 pl-4">
                       <div className="font-medium">{row.activity_name}</div>
                       <div className="text-[11.5px] text-muted-foreground">{row.activity_code}</div>
@@ -334,7 +329,7 @@ export default function DivisionDetailPage() {
               </tr>
             ) : (
               data.recent_reports.map((row) => (
-                <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                   <TextCell className="num">{formatDate(row.reporting_date)}</TextCell>
                   <td className="px-3 py-2.5">
                     <Link href={`/portal/projects/${row.project_id}`} className="font-medium text-primary hover:underline">

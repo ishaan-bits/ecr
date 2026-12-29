@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, KeyRound, ShieldCheck } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { Field, TextInput } from "@/components/shared/Controls";
+import { Button } from "@/components/ui/button";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -62,16 +63,7 @@ export default function ChangePasswordPage() {
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs
-            items={[
-              { label: "Management Portal", href: "/portal/dashboard" },
-              { label: "My Profile", href: "/portal/profile" },
-              { label: "Change Password" },
-            ]}
-          />
-        }
-        title="Change Password"
+        title="Change password"
         subtitle={
           mustChange
             ? "Your account must set a new password before you can continue"
@@ -80,7 +72,7 @@ export default function ChangePasswordPage() {
       />
 
       {mustChange ? (
-        <div className="mb-4 flex items-start gap-2 rounded-[4px] border border-[#eeddbb] bg-[#faf1e0] px-3.5 py-2.5 text-[12.5px] text-[#8a5610]">
+        <div className="mb-4 flex items-start gap-2 rounded-md border border-[#f0e0b8] bg-[#fff7e6] px-3.5 py-2.5 text-[12.5px] text-[#996515]">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
           <span>
             This is a temporary or reset password. Choose a new one to unlock the full portal.
@@ -128,43 +120,31 @@ export default function ChangePasswordPage() {
           {error ? (
             <div
               role="alert"
-              className="rounded-[4px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive"
+              className="rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-3 py-2 text-[12.5px] text-[#b42318]"
             >
               {error}
             </div>
           ) : null}
           {success ? (
-            <div className="rounded-[4px] border border-[#bfe0d1] bg-[#e6f2ed] px-3 py-2 text-[12.5px] text-[#1a5c42]">
+            <div className="rounded-md border border-[#c9e7d5] bg-[#edf8f1] px-3 py-2 text-[12.5px] text-[#18794e]">
               Password updated. Redirecting to your dashboard…
             </div>
           ) : null}
 
           <div className="flex items-center gap-2 pt-1">
-            <button
-              type="submit"
-              disabled={saving || success}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-primary px-3.5 text-[12.5px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
-            >
+            <Button type="submit" disabled={saving || success}>
               <KeyRound className="size-3.5" />
               {saving ? "Updating…" : "Update password"}
               {!saving ? <ArrowRight className="size-3.5" /> : null}
-            </button>
+            </Button>
             {!mustChange ? (
-              <button
-                type="button"
-                onClick={() => router.back()}
-                className="h-8 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-              >
+              <Button type="button" variant="outline" onClick={() => router.back()}>
                 Cancel
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="h-8 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-              >
+              <Button type="button" variant="outline" onClick={() => void logout()}>
                 Sign out instead
-              </button>
+              </Button>
             )}
           </div>
         </form>

@@ -9,31 +9,38 @@ export function Field({
   htmlFor,
   className,
   hint,
+  required,
 }: {
   label: string;
   children: React.ReactNode;
   htmlFor?: string;
   className?: string;
   hint?: string;
+  required?: boolean;
 }) {
   return (
-    <div className={cn("flex flex-col gap-1", className)}>
+    <div className={cn("flex flex-col gap-1.5", className)}>
       <label
         htmlFor={htmlFor}
-        className="text-[11.5px] font-medium uppercase tracking-[0.04em] text-muted-foreground"
+        className="text-[12.5px] font-medium leading-4 text-[#526174]"
       >
         {label}
+        {required ? (
+          <span className="ml-0.5 text-[#b42318]" aria-hidden>
+            *
+          </span>
+        ) : null}
       </label>
       {children}
-      {hint ? <p className="text-[11.5px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-[12px] text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
 
 const controlClass =
-  "h-8 w-full rounded-[3px] border border-input bg-white px-2.5 text-[13px] text-foreground " +
-  "placeholder:text-[#9aa6b2] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40 " +
-  "disabled:cursor-not-allowed disabled:bg-[#f2f4f6] disabled:text-muted-foreground";
+  "h-10 w-full rounded-md border border-border-strong bg-white px-3 text-[13.5px] text-foreground " +
+  "placeholder:text-[#8a97a4] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 " +
+  "disabled:cursor-not-allowed disabled:bg-[#f4f6f8] disabled:text-muted-foreground";
 
 export function SelectControl({
   value,
@@ -56,7 +63,7 @@ export function SelectControl({
     <select
       id={id}
       aria-label={ariaLabel}
-      className={cn(controlClass, "cursor-pointer pr-7", className)}
+      className={cn(controlClass, "cursor-pointer pr-8", className)}
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
@@ -93,12 +100,12 @@ export function SearchInput({
   return (
     <div className={cn("relative", className)}>
       <Search
-        className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#8a97a4]"
+        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#68778a]"
         aria-hidden
       />
       <input
         type="search"
-        className={cn(controlClass, "pl-8")}
+        className={cn(controlClass, "pl-9")}
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
@@ -121,7 +128,7 @@ export function Toolbar({
   return (
     <div
       className={cn(
-        "mb-3 flex flex-wrap items-end gap-2 rounded-[4px] border border-border bg-card px-3 py-2.5",
+        "mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5",
         className,
       )}
     >
@@ -150,9 +157,11 @@ export function EmptyState({
     >
       <p className="text-[13.5px] font-medium text-foreground">{title}</p>
       {description ? (
-        <p className="max-w-md text-[12.5px] text-muted-foreground">{description}</p>
+        <p className="max-w-md text-[12.5px] leading-5 text-muted-foreground">
+          {description}
+        </p>
       ) : null}
-      {action ? <div className="mt-2">{action}</div> : null}
+      {action ? <div className="mt-3">{action}</div> : null}
     </div>
   );
 }
@@ -163,9 +172,9 @@ export function LoadingRows({ columns = 5, rows = 6 }: { columns?: number; rows?
       {Array.from({ length: rows }).map((_, rowIndex) => (
         <tr key={rowIndex} className="border-b border-[#eef1f4]">
           {Array.from({ length: columns }).map((__, colIndex) => (
-            <td key={colIndex} className="px-3 py-2.5">
+            <td key={colIndex} className="px-3 py-3">
               <div
-                className="h-3 animate-pulse rounded-[2px] bg-[#eef1f4]"
+                className="h-3 animate-pulse rounded bg-[#eef1f4]"
                 style={{ width: colIndex === 0 ? "60%" : `${40 + ((rowIndex + colIndex) % 4) * 12}%` }}
               />
             </td>

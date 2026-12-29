@@ -3,14 +3,15 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { HardHat, Search } from "lucide-react";
+import { HardHat } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import type { Contractor } from "@/lib/api/types";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
-import { Toolbar, SelectControl, EmptyState, LoadingRows } from "@/components/shared/Controls";
+import { Toolbar, SelectControl, EmptyState, LoadingRows, SearchInput } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Button } from "@/components/ui/button";
 
 interface ContractorPage {
   count: number;
@@ -34,34 +35,22 @@ export default function ContractorsPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Contractors and Agencies" }]} />
-        }
-        title="Contractors and Agencies"
+        title="Contractors and agencies"
         subtitle="Executing agencies working on East Central Railway S&T projects"
         actions={
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-          >
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
             Refresh
-          </button>
+          </Button>
         }
       />
 
       <Toolbar>
-        <div className="relative min-w-56 flex-1 max-w-xs">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#8a97a4]" />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search agency name…"
-            aria-label="Search contractors"
-            className="h-8 w-full rounded-[3px] border border-input bg-white pl-8 pr-2.5 text-[13px] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40"
-          />
-        </div>
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search agency name…"
+          className="min-w-56 max-w-xs flex-1"
+        />
         <SelectControl
           value={active}
           onChange={setActive}
@@ -73,7 +62,7 @@ export default function ContractorsPage() {
           className="w-40"
           aria-label="Filter by active flag"
         />
-        <span className="mb-1.5 ml-auto text-[11.5px] text-muted-foreground">
+        <span className="ml-auto text-[12px] text-muted-foreground">
           {isLoading ? "Loading…" : `${data?.count ?? rows.length} agenc${(data?.count ?? rows.length) === 1 ? "y" : "ies"}${isFetching ? " · updating" : ""}`}
         </span>
       </Toolbar>
@@ -93,13 +82,9 @@ export default function ContractorsPage() {
                     title="Could not load contractors"
                     description={(error as ApiError | Error)?.message}
                     action={
-                      <button
-                        type="button"
-                        onClick={() => void refetch()}
-                        className="h-8 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-                      >
+                      <Button variant="outline" size="sm" onClick={() => void refetch()}>
                         Try again
-                      </button>
+                      </Button>
                     }
                   />
                 </td>
@@ -112,7 +97,8 @@ export default function ContractorsPage() {
                     description={search ? "Try a different search term." : "Run the demonstration seed command to load demo agencies."}
                     action={
                       <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-                        <HardHat className="size-3.5" /> python manage.py seed_demo
+                        <HardHat className="size-3.5" />{" "}
+                        <code className="font-mono text-[12px]">python manage.py seed_demo</code>
                       </span>
                     }
                   />
@@ -120,7 +106,10 @@ export default function ContractorsPage() {
               </tr>
             ) : (
               rows.map((contractor) => (
-                <tr key={contractor.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                <tr
+                  key={contractor.id}
+                  className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]"
+                >
                   <td className="px-3 py-2.5 pl-4 font-medium">{contractor.agency_name}</td>
                   <TextCell className="text-muted-foreground">{contractor.agency_code}</TextCell>
                   <TextCell>{contractor.contact_person || "—"}</TextCell>

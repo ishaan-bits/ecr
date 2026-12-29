@@ -4,10 +4,11 @@ Integrated Project Monitoring & Reporting Portal for the **Signal &
 Telecommunication (S&T) Department, East Central Railway**.
 
 This repository contains a working proof-of-concept built for an internal
-demonstration: a Django/DRF backend with SQLite, a Next.js 15 frontend,
-seeded demonstration data, automatic progress calculations, daily progress
-entry, weekly reports with Excel export, Excel workbook import with
-auto-extraction and validation, and role-based access.
+demonstration: a Django/DRF backend with SQLite, a Next.js 15 frontend with a
+centralised enterprise design system, seeded demonstration data, automatic
+progress calculations, daily progress entry, weekly reports with Excel export,
+Excel workbook import with auto-extraction and validation, and role-based
+access.
 
 > **Status:** demonstration prototype. Not an officially commissioned or
 > production-approved railway application. All data is synthetic.
@@ -112,6 +113,7 @@ DEMO_GUIDE.md            step-by-step demonstration script
 | `docs/DATA_MODEL.md` | Entities, fields, relationships |
 | `docs/API.md` | Endpoint reference |
 | `docs/EXCEL_IMPORT.md` | Excel workbook import: format, flow, permissions, validation |
+| `docs/DESIGN_SYSTEM.md` | Colour, typography, spacing, components, navigation, accessibility |
 | `docs/ASSUMPTIONS.md` | Design decisions, unavailable source workbook |
 | `docs/ROADMAP.md` | From prototype to production |
 

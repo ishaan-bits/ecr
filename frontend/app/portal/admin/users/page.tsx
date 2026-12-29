@@ -9,12 +9,15 @@ import { useAccountChoices, useRoles, type Employee, type Choices, type Role } f
 import { formatDate, formatDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
-import { Field, TextInput, Toolbar, EmptyState, LoadingRows, SearchInput } from "@/components/shared/Controls";
+import { Field, TextInput, Toolbar, EmptyState, LoadingRows, SearchInput, SelectControl } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell } from "@/components/shared/Table";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 
-const select = "h-8 min-w-0 rounded-[3px] border border-input bg-white px-2 text-[13px]";
+const select =
+  "h-10 w-full cursor-pointer rounded-md border border-border-strong bg-white px-3 text-[13.5px] text-foreground " +
+  "focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:cursor-not-allowed " +
+  "disabled:bg-[#f4f6f8] disabled:text-muted-foreground";
 type Mode = "create" | "edit" | "assign" | "reset" | "view";
 type Editor = { mode: Mode; employee?: Employee };
 
@@ -34,7 +37,7 @@ function AccountPanel({ editor, choices, roles, close }: {
   const moving = mode === "edit" && (posting !== String(person?.unit) || section !== String(person?.section ?? ""));
   const assigning = mode === "create" || mode === "assign" || moving;
   const editable = person && person.id !== session?.user?.id && !person.protected;
-  const title = {create: "Create Employee Account", edit: "Edit employee", assign: "Assign role or project", reset: "Reset password", view: "Employee details"}[mode];
+  const title = {create: "Create employee account", edit: "Edit employee", assign: "Assign role or project", reset: "Reset password", view: "Employee details"}[mode];
 
   async function save(action: string, body: object) {
     if (busy) return;
@@ -74,10 +77,10 @@ function AccountPanel({ editor, choices, roles, close }: {
   }
 
   return <Panel title={title} className="mb-4" actions={<Button variant="outline" disabled={busy} onClick={close}>Close</Button>}>
-    {error && <p className="mb-3 text-sm text-destructive" role="alert">{error}</p>}
-    {person && <div className="mb-3 text-sm">
-      <strong>{person.display_name}</strong> · {person.employee_code} · {person.username} · {person.email || "No email"}
-      <p className="text-muted-foreground">{person.designation_name} · {person.unit_name} · {person.section_name || "No section"} · Reports to: {person.admin_manager_name || "—"} / {person.functional_manager_name || "—"}</p>
+    {error && <p className="mb-3 rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-3 py-2 text-[12.5px] text-[#b42318]" role="alert">{error}</p>}
+    {person && <div className="mb-3">
+      <p className="text-[13.5px] font-medium text-foreground">{person.display_name} · {person.employee_code} · {person.username} · {person.email || "No email"}</p>
+      <p className="mt-0.5 text-[12.5px] text-muted-foreground">{person.designation_name} · {person.unit_name} · {person.section_name || "No section"} · Reports to: {person.admin_manager_name || "—"} / {person.functional_manager_name || "—"}</p>
     </div>}
     {mode === "view" && person ? <>
       {editable && <div className="mb-4 flex flex-wrap gap-2">
@@ -89,13 +92,13 @@ function AccountPanel({ editor, choices, roles, close }: {
           if (window.confirm(`Confirm ${action}: ${person.username}?`)) void save(action, {});
         }}>{person.is_active ? "Deactivate" : "Activate"}</Button>}
       </div>}
-      <h3 className="text-sm font-semibold">Assignment history</h3>
-      {person.assignments.map(a => <div key={a.id} className="flex flex-wrap items-center gap-2 border-b py-2 text-[13px]">
+      <h3 className="mb-1 text-[12.5px] font-medium text-[#526174]">Assignment history</h3>
+      {person.assignments.map(a => <div key={a.id} className="flex flex-wrap items-center gap-2 border-b border-[#eef1f4] py-2 text-[13px] last:border-0">
         <StatusBadge status={a.is_current ? "active" : "inactive"} label={a.is_current ? "Current" : a.is_active ? "Outside period" : "Closed"} />
         {a.role_label} · {a.scope_label} · {a.unit?.name} {a.project?.project_code} · {formatDate(a.start_date)} – {a.end_date ? formatDate(a.end_date) : "Open ended"}
-        {editable && can("roles.assign") && a.is_active && <button disabled={busy} className="ml-auto text-destructive" onClick={() => {
+        {editable && can("roles.assign") && a.is_active && <Button variant="destructive" size="xs" disabled={busy} className="ml-auto" onClick={() => {
           if (window.confirm("Revoke this assignment and end current sessions?")) void save("revoke", {assignment_id: a.id});
-        }}>Revoke</button>}
+        }}>Revoke</Button>}
       </div>)}
     </> : <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {(mode === "create" || mode === "edit") && <>
@@ -105,7 +108,7 @@ function AccountPanel({ editor, choices, roles, close }: {
         <Field label="Designation" htmlFor="designation"><select className={select} id="designation" name="designation" required defaultValue={person?.designation ?? ""}>
           <option value="">Choose designation</option>{choices.designations.map(d => <option value={d.id} key={d.id}>{d.name}</option>)}
         </select></Field>
-        {(["admin_manager", "functional_manager"] as const).map(name => <Field key={name} label={name.replace("_", " ")} htmlFor={name}>
+        {(["admin_manager", "functional_manager"] as const).map(name => <Field key={name} label={name.replace("_", " ").replace(/^./, c => c.toUpperCase())} htmlFor={name}>
           <select className={select} id={name} name={name} defaultValue={person?.[name] ?? ""}><option value="">Unassigned</option>
             {choices.managers.filter(m => m.id !== person?.id).map(m => <option key={m.id} value={m.id}>{m.display_name}</option>)}
           </select></Field>)}
@@ -130,10 +133,10 @@ function AccountPanel({ editor, choices, roles, close }: {
         </select></Field>}
         <Field label="Effective date (default today)" htmlFor="start"><TextInput type="date" id="start" name="start" /></Field>
         <Field label="End date (optional)" htmlFor="end"><TextInput type="date" id="end" name="end" /></Field>
-        {mode === "assign" && <label className="text-sm"><input type="checkbox" name="replace" /> Replace all existing assignments</label>}
+        {mode === "assign" && <label className="text-[13px]"><input type="checkbox" name="replace" /> Replace all existing assignments</label>}
       </>}
       {mode === "create" && <><Field label="Username" htmlFor="username"><TextInput id="username" name="username" required /></Field>
-        <label className="self-center text-sm"><input type="checkbox" name="active" defaultChecked /> Active account</label></>}
+        <label className="self-center text-[13px]"><input type="checkbox" name="active" defaultChecked /> Active account</label></>}
       {(mode === "create" || mode === "reset") && <Field label="Temporary password" htmlFor="temporary" hint="At least 10 characters. Change required at next sign-in.">
         <TextInput id="temporary" name="password" type="password" minLength={10} required autoComplete="new-password" />
       </Field>}
@@ -155,29 +158,86 @@ function Directory() {
   const data = choices.data;
   const count = directory.data?.count ?? 0;
   return <>
-    <PageHeader title="Employee Accounts" subtitle="Manage postings, access and temporary passwords" actions={can("users.create") && !editor && <Button onClick={() => setEditor({mode:"create"})}>Create Employee Account</Button>} />
-    {error && <p role="alert">{error.message}</p>}
+    <PageHeader title="Employee accounts" subtitle="Manage postings, access and temporary passwords" actions={can("users.create") && !editor && <Button onClick={() => setEditor({mode:"create"})}>Create employee account</Button>} />
+    {error && <p className="mb-4 rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-3.5 py-2.5 text-[12.5px] text-[#b42318]" role="alert">{error.message}</p>}
     {editor && data && roles.data && <AccountPanel editor={editor} choices={data} roles={roles.data.roles} close={() => setEditor(null)} />}
     {!editor && <>
       <Toolbar>
         <SearchInput value={filters.search} onChange={v => update("search",v)} placeholder="Name, employee ID or username" className="w-60" />
-        <select className={select} aria-label="Division filter" value={filters.unit} onChange={e => update("unit", e.target.value)}><option value="">All postings</option>{data?.units.map(u => <option value={u.id} key={u.id}>{u.name}</option>)}</select>
-        <select className={select} aria-label="Designation filter" value={filters.designation} onChange={e => update("designation",e.target.value)}><option value="">All designations</option>{data?.designations.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-        <select className={select} aria-label="Role filter" value={filters.role} onChange={e => update("role",e.target.value)}><option value="">All roles</option>{roles.data?.roles.map(r => <option key={r.code} value={r.code}>{r.name}</option>)}</select>
-        <select className={select} aria-label="Status filter" value={filters.status} onChange={e => update("status",e.target.value)}><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+        <SelectControl
+          value={filters.unit}
+          onChange={v => update("unit", v)}
+          options={(data?.units ?? []).map(u => ({ value: String(u.id), label: u.name }))}
+          placeholder="All postings"
+          aria-label="Division filter"
+          className="w-44"
+        />
+        <SelectControl
+          value={filters.designation}
+          onChange={v => update("designation", v)}
+          options={(data?.designations ?? []).map(d => ({ value: String(d.id), label: d.name }))}
+          placeholder="All designations"
+          aria-label="Designation filter"
+          className="w-44"
+        />
+        <SelectControl
+          value={filters.role}
+          onChange={v => update("role", v)}
+          options={(roles.data?.roles ?? []).map(r => ({ value: r.code, label: r.name }))}
+          placeholder="All roles"
+          aria-label="Role filter"
+          className="w-44"
+        />
+        <SelectControl
+          value={filters.status}
+          onChange={v => update("status", v)}
+          options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]}
+          placeholder="All statuses"
+          aria-label="Status filter"
+          className="w-36"
+        />
       </Toolbar>
-      <Panel flush><TableShell><DataTable headers={["Employee / ID", "Designation", "Posting", "Active roles / scope", "Status", "Last login", "Actions"]} minWidth={940}>
-        {directory.isLoading ? <LoadingRows columns={7}/> : !count ? <tr><td colSpan={7}><EmptyState title="No matching employees" /></td></tr> : directory.data?.results.map(row => <tr key={row.id} className="border-b last:border-0">
-          <TextCell><strong>{row.display_name}</strong><div className="text-xs text-muted-foreground">{row.employee_code} · {row.username}</div></TextCell>
-          <TextCell>{row.designation_abbreviation || "—"}</TextCell><TextCell>{row.unit_name}</TextCell>
-          <TextCell>{row.is_active && row.assignments.some(a => a.is_current) ? row.assignments.filter(a => a.is_current).map(a => <div key={a.id}>{a.role_label} · {a.project?.project_code || a.unit?.code || a.scope_label}</div>) : "—"}</TextCell>
-          <TextCell><StatusBadge status={row.is_active ? "active" : "inactive"} /></TextCell><TextCell>{formatDateTime(row.last_login)}</TextCell>
-          <TextCell><button className="font-medium text-primary hover:underline" onClick={() => setEditor({mode:"view",employee: row})}>View / manage</button></TextCell>
-        </tr>)}
-      </DataTable></TableShell></Panel>
-      <div className="mt-3 flex items-center justify-end gap-3 text-sm">{count} accounts · Page {filters.page}
-        <Button variant="outline" disabled={filters.page === 1} onClick={() => setFilters({...filters, page: filters.page-1})}>Previous</Button>
-        <Button variant="outline" disabled={filters.page*20 >= count} onClick={() => setFilters({...filters, page: filters.page+1})}>Next</Button>
+      <Panel flush>
+        <TableShell>
+          <DataTable headers={["Employee", "Designation", "Posting", "Active roles / scope", "Status", "Last login", "Actions"]} minWidth={940}>
+            {directory.isLoading ? (
+              <LoadingRows columns={7} />
+            ) : !count ? (
+              <tr><td colSpan={7}><EmptyState title="No matching employees" /></td></tr>
+            ) : directory.data?.results.map(row => (
+              <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
+                <TextCell>
+                  <button
+                    type="button"
+                    className="font-medium text-primary underline-offset-2 hover:underline"
+                    onClick={() => setEditor({mode:"view", employee: row})}
+                  >
+                    {row.display_name}
+                  </button>
+                  <div className="text-[11.5px] text-muted-foreground">{row.employee_code} · {row.username}</div>
+                </TextCell>
+                <TextCell className="text-muted-foreground">{row.designation_abbreviation || "—"}</TextCell>
+                <TextCell className="text-muted-foreground">{row.unit_name}</TextCell>
+                <TextCell>
+                  {row.is_active && row.assignments.some(a => a.is_current)
+                    ? row.assignments.filter(a => a.is_current).map(a => <div key={a.id}>{a.role_label} · {a.project?.project_code || a.unit?.code || a.scope_label}</div>)
+                    : "—"}
+                </TextCell>
+                <TextCell><StatusBadge status={row.is_active ? "active" : "inactive"} /></TextCell>
+                <TextCell className="num text-muted-foreground">{formatDateTime(row.last_login)}</TextCell>
+                <TextCell>
+                  <Button variant="ghost" size="xs" onClick={() => setEditor({mode:"view", employee: row})}>
+                    View / manage
+                  </Button>
+                </TextCell>
+              </tr>
+            ))}
+          </DataTable>
+        </TableShell>
+      </Panel>
+      <div className="mt-3 flex items-center justify-end gap-3 text-[13px] text-muted-foreground">{count} accounts · Page {filters.page}
+        <Button variant="outline" size="sm" disabled={filters.page === 1} onClick={() => setFilters({...filters, page: filters.page-1})}>Previous</Button>
+        <Button variant="outline" size="sm" disabled={filters.page*20 >= count} onClick={() => setFilters({...filters, page: filters.page+1})}>Next</Button>
       </div>
     </>}
   </>;

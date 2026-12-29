@@ -7,6 +7,7 @@ import { ArrowRight, Network, ClipboardList, BarChart3, CalendarClock, Table2, B
 import { api, ApiError } from "@/lib/api/client";
 import type { DivisionRow } from "@/lib/api/types";
 import { ProgressBar } from "@/components/shared/MetricStrip";
+import { buttonVariants } from "@/components/ui/button";
 
 const DIVISIONS = [
   { code: "DNR", name: "Danapur Division" },
@@ -60,35 +61,35 @@ function DivisionPreview() {
   const needsSignIn = error instanceof ApiError && error.status === 401;
 
   return (
-    <div className="overflow-hidden rounded-[5px] border border-border bg-card shadow-[0_1px_2px_rgba(23,33,43,0.06)]">
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
       <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
         <div>
-          <p className="text-[13px] font-semibold">Division overview</p>
+          <p className="text-[13.5px] font-semibold">Division figures</p>
           <p className="text-[11.5px] text-muted-foreground">
             Live figures from the management portal
           </p>
         </div>
-        <span className="rounded-[3px] border border-border bg-[#f7f9fb] px-1.5 py-0.5 text-[11px] text-muted-foreground">
+        <span className="inline-flex rounded-md border border-border bg-secondary px-1.5 py-0.5 text-[11px] text-muted-foreground">
           Preview
         </span>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-[12.5px]">
+        <table className="w-full border-collapse text-[13px]">
           <thead>
-            <tr className="bg-[#f7f9fb]">
-              <th className="border-b border-border px-4 py-2 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-[#5b6b7a]">
+            <tr className="bg-[#f8fafc]">
+              <th className="border-b border-border px-4 py-2 text-left text-[12.5px] font-semibold text-[#526174]">
                 Division
               </th>
-              <th className="border-b border-border px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-[0.04em] text-[#5b6b7a]">
+              <th className="border-b border-border px-3 py-2 text-right text-[12.5px] font-semibold text-[#526174]">
                 Projects
               </th>
-              <th className="border-b border-border px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-[0.04em] text-[#5b6b7a]">
+              <th className="border-b border-border px-3 py-2 text-right text-[12.5px] font-semibold text-[#526174]">
                 Active
               </th>
-              <th className="border-b border-border px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-[0.04em] text-[#5b6b7a]">
+              <th className="border-b border-border px-3 py-2 text-right text-[12.5px] font-semibold text-[#526174]">
                 Delayed
               </th>
-              <th className="border-b border-border px-4 py-2 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-[#5b6b7a]">
+              <th className="border-b border-border px-4 py-2 text-left text-[12.5px] font-semibold text-[#526174]">
                 Indicative progress
               </th>
             </tr>
@@ -103,7 +104,10 @@ function DivisionPreview() {
                   </tr>
                 ))
               : rows.map((row) => (
-                  <tr key={row.id} className="border-b border-[#eef1f4] last:border-0">
+                  <tr
+                    key={row.id}
+                    className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]"
+                  >
                     <td className="px-4 py-2.5">
                       <span className="font-medium text-foreground">{row.name}</span>
                       <span className="ml-1.5 text-[11.5px] text-muted-foreground">{row.code}</span>
@@ -136,9 +140,9 @@ function DivisionPreview() {
           </tbody>
         </table>
       </div>
-      <div className="flex items-center justify-between border-t border-border bg-[#fbfcfd] px-4 py-2 text-[11.5px] text-muted-foreground">
+      <div className="flex items-center justify-between border-t border-border px-4 py-2 text-[11.5px] text-muted-foreground">
         <span>Indicative progress = unweighted average of activity completion</span>
-        <span>{rows.length} divisions</span>
+        <span className="num">{rows.length} divisions</span>
       </div>
     </div>
   );
@@ -152,18 +156,18 @@ function WorkflowDiagram() {
     { label: "Zonal Headquarters", detail: "Zone-wide reporting" },
   ];
   return (
-    <div className="rounded-[5px] border border-border bg-card p-4">
+    <div className="rounded-lg border border-border bg-card p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-[13px] font-semibold">Proposed reporting workflow</h2>
-        <span className="rounded-[3px] border border-[#c7d7e6] bg-[#e8eef4] px-1.5 py-0.5 text-[11px] font-medium text-[#1c4f7a]">
+        <h2 className="text-[13.5px] font-semibold">Proposed reporting workflow</h2>
+        <span className="inline-flex rounded-md border border-[#f0e0b8] bg-[#fff7e6] px-1.5 py-0.5 text-[11px] font-medium text-[#996515]">
           Proposed — not yet confirmed
         </span>
       </div>
       <ol className="flex flex-col gap-0 lg:flex-row lg:items-stretch lg:gap-0">
         {steps.map((step, index) => (
           <li key={step.label} className="flex flex-1 items-stretch">
-            <div className="flex w-full flex-col justify-center rounded-[3px] border border-border bg-[#fbfcfd] px-3 py-2.5">
-              <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            <div className="flex w-full flex-col justify-center rounded-md border border-border bg-secondary px-3 py-2.5">
+              <span className="text-[11.5px] font-medium text-[#526174]">
                 Level {index + 1}
               </span>
               <span className="mt-0.5 text-[13px] font-medium leading-5 text-foreground">
@@ -212,10 +216,7 @@ export default function AboutPage() {
               </p>
             </div>
           </div>
-          <Link
-            href="/login"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[3px] bg-primary px-3.5 text-[13px] font-medium text-primary-foreground hover:bg-primary/90"
-          >
+          <Link href="/login" className={`${buttonVariants({ variant: "default", size: "sm" })} shrink-0`}>
             Sign in
             <ArrowRight className="size-4" />
           </Link>
@@ -225,38 +226,35 @@ export default function AboutPage() {
       <main className="mx-auto max-w-[1180px] px-5 py-10">
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
           <div>
-            <p className="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.1em] text-primary">
+            <p className="mb-2 text-[12px] font-medium text-primary">
               Internal management system · Demonstration prototype
             </p>
             <h1 className="text-[27px] font-semibold leading-[1.25] tracking-[-0.015em] text-foreground">
-              Integrated Project Monitoring &amp; Reporting Portal
+              Integrated project monitoring and reporting portal
             </h1>
-            <p className="mt-3 max-w-xl text-[14.5px] leading-6 text-[#46545f]">
+            <p className="mt-3 max-w-xl text-[14.5px] leading-6 text-muted-foreground">
               A centralized platform for monitoring project execution, physical progress,
               departmental reporting, and divisional operations across East Central Railway.
             </p>
 
             <div className="mt-5 flex flex-wrap gap-2.5">
-              <Link
-                href="/login"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[3px] bg-primary px-4 text-[13px] font-medium text-primary-foreground hover:bg-primary/90"
-              >
+              <Link href="/login" className={buttonVariants({ variant: "default", size: "sm" })}>
                 Sign in to the portal
                 <ArrowRight className="size-4" />
               </Link>
             </div>
 
             <div className="mt-8">
-              <h2 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+              <h2 className="text-[12.5px] font-medium text-[#526174]">
                 Zonal divisions
               </h2>
               <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
                 {DIVISIONS.map((division) => (
                   <li
                     key={division.code}
-                    className="flex items-center gap-2.5 rounded-[3px] border border-border bg-card px-3 py-2"
+                    className="flex items-center gap-2.5 rounded-md border border-border bg-card px-3 py-2"
                   >
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-[3px] bg-[#e8eef4] text-[10.5px] font-semibold text-[#1c4f7a]">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-[#cfdff0] bg-[#eff6fc] text-[11px] font-semibold text-[#245f93]">
                       {division.code}
                     </span>
                     <span className="min-w-0 truncate text-[13px] text-foreground">
@@ -267,8 +265,8 @@ export default function AboutPage() {
               </ul>
             </div>
 
-            <div className="mt-8 rounded-[5px] border border-[#eeddbb] bg-[#fdf8ef] px-4 py-3">
-              <p className="text-[12.5px] leading-5 text-[#7a4f10]">
+            <div className="mt-8 rounded-md border border-[#f0e0b8] bg-[#fff7e6] px-4 py-3">
+              <p className="text-[12.5px] leading-5 text-[#996515]">
                 <strong className="font-semibold">Demonstration prototype.</strong> This is an
                 internal proof of concept under exploration. It is not an officially commissioned
                 or production-approved railway application, and the organisational hierarchy and
@@ -289,10 +287,8 @@ export default function AboutPage() {
             {CAPABILITIES.map((capability) => {
               const Icon = capability.icon;
               return (
-                <div key={capability.title} className="flex gap-3">
-                  <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-[3px] border border-border bg-card text-primary">
-                    <Icon className="size-4" strokeWidth={1.75} />
-                  </span>
+                <div key={capability.title} className="flex gap-2.5">
+                  <Icon className="mt-0.5 size-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
                   <div className="min-w-0">
                     <h3 className="text-[13.5px] font-semibold leading-5">{capability.title}</h3>
                     <p className="mt-0.5 text-[12.5px] leading-5 text-muted-foreground">

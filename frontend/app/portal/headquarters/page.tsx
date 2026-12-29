@@ -2,16 +2,19 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, RefreshCw } from "lucide-react";
+import { cn } from "cn";
 import { useDivisions, useHeadquartersDashboard, useOptions } from "@/lib/hooks";
 import { formatDate, formatNumber, formatDateTime } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { MetricStrip, ProgressBar } from "@/components/shared/MetricStrip";
 import { Panel } from "@/components/shared/Panel";
 import { Toolbar, SelectControl, EmptyState, LoadingRows } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
 import { StatusBadge, DelayBadge } from "@/components/shared/StatusBadge";
+import { Button } from "@/components/ui/button";
 import type { Option } from "@/lib/api/types";
 
 function StatusDistribution({
@@ -21,18 +24,18 @@ function StatusDistribution({
 }) {
   const total = rows.reduce((sum, row) => sum + row.count, 0);
   const colors: Record<string, string> = {
-    in_progress: "#245b89",
-    planned: "#8a97a4",
-    completed: "#237a57",
-    on_hold: "#a66a15",
-    cancelled: "#c4cbd2",
+    in_progress: "#245f93",
+    planned: "#68778a",
+    completed: "#18794e",
+    on_hold: "#996515",
+    cancelled: "#cdd5df",
   };
   if (total === 0) {
     return <EmptyState title="No projects match the current filters" />;
   }
   return (
     <div>
-      <div className="flex h-2.5 w-full overflow-hidden rounded-[2px] bg-[#eef1f4]" aria-hidden>
+      <div className="flex h-2.5 w-full overflow-hidden rounded bg-[#eef1f4]" aria-hidden>
         {rows
           .filter((row) => row.count > 0)
           .map((row) => (
@@ -53,8 +56,8 @@ function StatusDistribution({
             <li key={row.status} className="flex items-center justify-between gap-2 text-[12.5px]">
               <span className="flex min-w-0 items-center gap-2">
                 <span
-                  className="size-2.5 shrink-0 rounded-[2px]"
-                  style={{ backgroundColor: colors[row.status] ?? "#8a97a4" }}
+                  className="size-2.5 shrink-0 rounded-sm"
+                  style={{ backgroundColor: colors[row.status] ?? "#68778a" }}
                   aria-hidden
                 />
                 <span className="truncate text-foreground">{row.label}</span>
@@ -73,6 +76,7 @@ function StatusDistribution({
 }
 
 export default function HeadquartersDashboardPage() {
+  const router = useRouter();
   const [division, setDivision] = React.useState("");
   const [category, setCategory] = React.useState("");
   const [status, setStatus] = React.useState("");
@@ -102,10 +106,7 @@ export default function HeadquartersDashboardPage() {
     return (
       <div>
         <PageHeader
-          breadcrumbs={
-            <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Headquarters Overview" }]} />
-          }
-          title="Headquarters Overview"
+          title="Headquarters dashboard"
         />
         <Panel>
           <EmptyState
@@ -114,7 +115,7 @@ export default function HeadquartersDashboardPage() {
             action={
               <Link
                 href="/portal/dashboard"
-                className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary-hover"
               >
                 Go to my dashboard <ArrowRight className="size-3.5" />
               </Link>
@@ -128,28 +129,36 @@ export default function HeadquartersDashboardPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={<Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Headquarters Overview" }]} />}
-        title="Headquarters Overview"
+        title="Headquarters dashboard"
         subtitle={
           <>
-            Signal and Telecommunication Department · East Central Railway, Hajipur
+            Signal and Telecommunication Department
+            <br className="hidden sm:block" /> East Central Railway · Hajipur
           </>
         }
         actions={
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium text-foreground hover:bg-muted"
-          >
-            <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
+          <>
+            {dashboard ? (
+              <span className="hidden text-[12px] text-muted-foreground sm:inline num">
+                Updated {formatDateTime(dashboard.generated_at)}
+              </span>
+            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refetch()}
+              aria-label="Refresh dashboard"
+            >
+              <RefreshCw className={cn("size-3.5", isFetching && "animate-spin")} />
+              Refresh
+            </Button>
+          </>
         }
       />
 
       <Toolbar>
         <div className="flex flex-col gap-1">
-          <label htmlFor="hq-division" className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+          <label htmlFor="hq-division" className="text-[12px] font-medium text-[#526174]">
             Division
           </label>
           <SelectControl
@@ -162,8 +171,8 @@ export default function HeadquartersDashboardPage() {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor="hq-category" className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-            Project category
+          <label htmlFor="hq-category" className="text-[12px] font-medium text-[#526174]">
+            Category
           </label>
           <SelectControl
             id="hq-category"
@@ -175,8 +184,8 @@ export default function HeadquartersDashboardPage() {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor="hq-status" className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-            Project status
+          <label htmlFor="hq-status" className="text-[12px] font-medium text-[#526174]">
+            Status
           </label>
           <SelectControl
             id="hq-status"
@@ -195,14 +204,11 @@ export default function HeadquartersDashboardPage() {
               setCategory("");
               setStatus("");
             }}
-            className="mb-0.5 h-8 rounded-[3px] px-2.5 text-[12.5px] text-muted-foreground hover:text-foreground hover:underline"
+            className="h-10 rounded-md px-2.5 text-[13px] text-muted-foreground transition-colors duration-150 hover:text-foreground hover:underline"
           >
-            Clear filters
+            Reset filters
           </button>
         )}
-        <span className="mb-1.5 ml-auto text-[11.5px] text-muted-foreground">
-          {dashboard ? `Generated ${formatDateTime(dashboard.generated_at)}` : ""}
-        </span>
       </Toolbar>
 
       {isError ? (
@@ -211,13 +217,9 @@ export default function HeadquartersDashboardPage() {
             title="Could not load the dashboard"
             description={(error as Error)?.message ?? "Unexpected error."}
             action={
-              <button
-                type="button"
-                onClick={() => void refetch()}
-                className="h-8 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-              >
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>
                 Try again
-              </button>
+              </Button>
             }
           />
         </Panel>
@@ -229,7 +231,7 @@ export default function HeadquartersDashboardPage() {
             items={[
               { label: "Total projects", value: formatNumber(dashboard.metrics.total_projects) },
               {
-                label: "Active projects",
+                label: "Active",
                 value: formatNumber(dashboard.metrics.active_projects),
                 tone: "info",
               },
@@ -239,21 +241,15 @@ export default function HeadquartersDashboardPage() {
                 tone: "success",
               },
               {
-                label: "Delayed projects",
+                label: "Delayed",
                 value: formatNumber(dashboard.metrics.delayed_projects),
                 tone: dashboard.metrics.delayed_projects > 0 ? "critical" : "default",
                 hint: "Target date passed",
               },
               {
-                label: "Reports submitted",
-                value: formatNumber(dashboard.metrics.reports_submitted),
-                hint: `for ${formatDate(dashboard.report_expectation.date)}`,
-                tone: "success",
-              },
-              {
-                label: "Reports not submitted",
+                label: "Pending reports",
                 value: formatNumber(dashboard.metrics.reports_pending),
-                hint: `of ${dashboard.metrics.reports_expected} expected`,
+                hint: `${dashboard.metrics.reports_submitted} submitted of ${dashboard.metrics.reports_expected} expected`,
                 tone: dashboard.metrics.reports_pending > 0 ? "warning" : "success",
               },
               {
@@ -267,8 +263,8 @@ export default function HeadquartersDashboardPage() {
 
           <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <Panel
-              title="Division-wise project overview"
-              description="Click a division to open its dashboard"
+              title="Division performance"
+              description="Five divisions · click a row to open its dashboard"
               flush
             >
               <TableShell className="border-0">
@@ -279,30 +275,30 @@ export default function HeadquartersDashboardPage() {
                     "Active",
                     "Completed",
                     "Delayed",
-                    "Indicative progress",
+                    "Progress",
                     "Latest report",
-                    "",
                   ]}
                 >
                   {isLoading ? (
-                    <LoadingRows columns={8} rows={5} />
+                    <LoadingRows columns={7} rows={5} />
                   ) : dashboard.divisions.length === 0 ? (
                     <tr>
-                      <td colSpan={8}>
+                      <td colSpan={7}>
                         <EmptyState title="No divisions match the current filters" />
                       </td>
                     </tr>
                   ) : (
                     dashboard.divisions.map((row) => (
-                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
-                        <td className="px-3 py-2.5 pl-4">
-                          <Link
-                            href={`/portal/divisions/${row.id}`}
-                            className="font-medium text-primary underline-offset-2 hover:underline"
-                          >
-                            {row.name}
-                          </Link>
-                          <span className="ml-1.5 text-[11.5px] text-muted-foreground">{row.code}</span>
+                      <tr
+                        key={row.id}
+                        onClick={() => router.push(`/portal/divisions/${row.id}`)}
+                        className="cursor-pointer border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]"
+                      >
+                        <td className="py-2.5 pl-4 pr-3">
+                          <span className="font-medium text-foreground">{row.name}</span>
+                          <span className="ml-2 text-[11.5px] text-muted-foreground">
+                            {row.code}
+                          </span>
                         </td>
                         <NumericCell>{row.total_projects}</NumericCell>
                         <NumericCell>{row.active_projects}</NumericCell>
@@ -315,15 +311,9 @@ export default function HeadquartersDashboardPage() {
                         <td className="w-44 px-3 py-2.5">
                           <ProgressBar value={row.indicative_progress} showLabel />
                         </td>
-                        <TextCell className="text-muted-foreground">{formatDate(row.latest_report_date)}</TextCell>
-                        <td className="px-3 py-2.5 pr-4 text-right">
-                          <Link
-                            href={`/portal/divisions/${row.id}`}
-                            className="inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline"
-                          >
-                            View <ArrowRight className="size-3.5" />
-                          </Link>
-                        </td>
+                        <TextCell className="whitespace-nowrap text-muted-foreground">
+                          {formatDate(row.latest_report_date)}
+                        </TextCell>
                       </tr>
                     ))
                   )}
@@ -358,7 +348,7 @@ export default function HeadquartersDashboardPage() {
                     </tr>
                   ) : (
                     dashboard.attention.map((row) => (
-                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2.5 pl-4">
                           <Link href={`/portal/projects/${row.id}`} className="font-medium text-primary underline-offset-2 hover:underline">
                             {row.project_code}
@@ -369,7 +359,7 @@ export default function HeadquartersDashboardPage() {
                         <TextCell>
                           <StatusBadge status={row.status} label={row.status_label} />
                         </TextCell>
-                        <TextCell className="num text-muted-foreground">{formatDate(row.target_date)}</TextCell>
+                        <TextCell className="num text-muted-foreground whitespace-nowrap">{formatDate(row.target_date)}</TextCell>
                         <td className="w-28 px-3 py-2.5">
                           <ProgressBar value={row.indicative_progress} showLabel />
                         </td>
@@ -379,7 +369,7 @@ export default function HeadquartersDashboardPage() {
                               row.reason.includes("passed")
                                 ? "text-[#b42318]"
                                 : row.reason.includes("hold")
-                                  ? "text-[#a66a15]"
+                                  ? "text-[#996515]"
                                   : "text-muted-foreground"
                             }
                           >
@@ -404,7 +394,7 @@ export default function HeadquartersDashboardPage() {
                     </tr>
                   ) : (
                     dashboard.upcoming_deadlines.map((row) => (
-                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2.5 pl-4">
                           <Link href={`/portal/projects/${row.id}`} className="font-medium text-primary underline-offset-2 hover:underline">
                             {row.project_code}
@@ -412,7 +402,7 @@ export default function HeadquartersDashboardPage() {
                           <div className="text-[12px] text-muted-foreground">{row.project_name}</div>
                         </td>
                         <TextCell className="text-muted-foreground">{row.division_code}</TextCell>
-                        <TextCell className="num">{formatDate(row.target_date)}</TextCell>
+                        <TextCell className="num whitespace-nowrap">{formatDate(row.target_date)}</TextCell>
                         <TextCell>
                           <DelayBadge days={-row.days_remaining} />
                         </TextCell>
@@ -450,8 +440,8 @@ export default function HeadquartersDashboardPage() {
                   </tr>
                 ) : (
                   dashboard.recent_reports.map((row) => (
-                    <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
-                      <TextCell className="num">{formatDate(row.reporting_date)}</TextCell>
+                    <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
+                      <TextCell className="num whitespace-nowrap">{formatDate(row.reporting_date)}</TextCell>
                       <td className="px-3 py-2.5">
                         <Link href={`/portal/projects/${row.project_id}`} className="font-medium text-primary underline-offset-2 hover:underline">
                           {row.project_code}

@@ -5,17 +5,17 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Save } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, FileSpreadsheet, Save } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import type { DailyReportPayload, Option, Project } from "@/lib/api/types";
 import { useDivisions } from "@/lib/hooks";
 import { formatDate, formatNumber } from "@/lib/format";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { Field, SelectControl, TextInput, EmptyState } from "@/components/shared/Controls";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ProgressBar } from "@/components/shared/MetricStrip";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -366,7 +366,11 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                 {projectInfo.project_code}
               </Link>
               <span className="text-[15px] font-medium">{projectInfo.project_name}</span>
-              {reportStatus ? <StatusBadge status={reportStatus} /> : <span className="rounded-[3px] border border-border bg-[#f7f9fb] px-1.5 py-0.5 text-[11.5px]">New report</span>}
+              {reportStatus ? (
+                <StatusBadge status={reportStatus} />
+              ) : (
+                <StatusBadge status="draft" label="New report" />
+              )}
             </div>
             <p className="mt-1 text-[12.5px] text-muted-foreground">
               {projectInfo.division_code ? `${projectInfo.division_name} (${projectInfo.division_code}) · ` : ""}
@@ -376,71 +380,59 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/portal/reports/daily"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
             >
               <ArrowLeft className="size-3.5" /> All reports
             </Link>
-            {editable ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-8"
-                  disabled={busy}
-                  onClick={() => {
-                    setFormError(null);
-                    setPendingAction("save");
-                    saveMutation.mutate({ allowOver: false });
-                  }}
-                >
-                  <Save className="size-3.5" /> Save draft
-                </Button>
-                {can("dpr.submit") && <Button
-                  type="button"
-                  className="h-8"
-                  disabled={busy}
-                  onClick={() => {
-                    setFormError(null);
-                    setPendingAction("submit");
-                    saveMutation.mutate({ allowOver: false, nextStatus: "submit" });
-                  }}
-                >
-                  <CheckCircle2 className="size-3.5" /> Save and submit
-                </Button>}
-              </>
-            ) : null}
-            {reportStatus === "submitted" && !own && can("dpr.verify") && (
-                <Button type="button" className="h-8" disabled={busy} onClick={() => transitionMutation.mutate("review")}>
-                  Verify progress
-                </Button>
-            )}
-            {reportStatus === "reviewed" && !own && can("dpr.approve") ? (
-              <Button type="button" className="h-8" disabled={busy} onClick={() => transitionMutation.mutate("approve")}>
-                Approve report
-              </Button>
-            ) : null}
           </div>
         </div>
 
-        {canReturn && <div className="mt-3 flex gap-2">
-          <TextInput aria-label="Reviewer remark" placeholder="Reason for correction" value={remark} maxLength={400} onChange={e => setRemark(e.target.value)} />
-          <Button type="button" variant="outline" disabled={busy || !remark.trim()} onClick={() => transitionMutation.mutate("return")}>Return for correction</Button>
-        </div>}
-        {data.report?.reviewer_remark && <p className="mt-2 text-sm text-amber-900">Reviewer remark: {data.report.reviewer_remark}</p>}
+        {canReturn && (
+          <div className="mt-3 flex gap-2">
+            <TextInput
+              aria-label="Reviewer remark"
+              placeholder="Reason for correction"
+              value={remark}
+              maxLength={400}
+              onChange={(e) => setRemark(e.target.value)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || !remark.trim()}
+              onClick={() => transitionMutation.mutate("return")}
+            >
+              Return for correction
+            </Button>
+          </div>
+        )}
+        {data.report?.reviewer_remark ? (
+          <p className="mt-3 rounded-md border border-[#f0e0b8] bg-[#fff7e6] px-3 py-2 text-[12.5px] text-[#996515]">
+            Reviewer remark: {data.report.reviewer_remark}
+          </p>
+        ) : null}
         {!editable && reportStatus ? (
-          <p className="mt-3 rounded-[3px] border border-[#d9e2ec] bg-[#f2f6fa] px-3 py-2 text-[12.5px] text-[#33506b]">
+          <p className="mt-3 rounded-md border border-[#cfdff0] bg-[#eff6fc] px-3 py-2 text-[12.5px] text-[#245f93]">
             This report is <span className="font-medium">{reportStatus}</span> and read-only.
-            {reportStatus === "submitted" ? " A reviewer can mark it reviewed or return it for correction." : ""}
+            {reportStatus === "submitted"
+              ? " A reviewer can verify it or return it for correction."
+              : ""}
           </p>
         ) : null}
 
         {notice ? (
-          <p className="mt-3 rounded-[3px] border border-[#bfe3d2] bg-[#eaf7f1] px-3 py-2 text-[12.5px] text-[#1c6b4b]">
+          <p
+            role="status"
+            className="mt-3 rounded-md border border-[#c9e7d5] bg-[#edf8f1] px-3 py-2 text-[12.5px] text-[#18794e]"
+          >
             {notice}
           </p>
         ) : null}
         {formError ? (
-          <p className="mt-3 rounded-[3px] border border-[#f0c9c4] bg-[#fbeae8] px-3 py-2 text-[12.5px] text-[#8f1d14]">
+          <p
+            role="alert"
+            className="mt-3 rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-3 py-2 text-[12.5px] text-[#b42318]"
+          >
             {formError}
           </p>
         ) : null}
@@ -495,34 +487,40 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
 
       {/* Live summary strip */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+        <div className="rounded-lg border border-border bg-card px-4 py-3">
+          <div className="text-[12px] font-medium text-muted-foreground">
             Activities entered
           </div>
-          <div className="mt-0.5 text-[21px] font-semibold num">
+          <div className="mt-1 text-[24px] font-semibold leading-8 num">
             {totals.enteredCount}
             <span className="text-[13px] font-normal text-muted-foreground"> / {totals.total}</span>
           </div>
         </div>
-        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+        <div className="rounded-lg border border-border bg-card px-4 py-3">
+          <div className="text-[12px] font-medium text-muted-foreground">
             Total manpower today
           </div>
-          <div className="mt-0.5 text-[21px] font-semibold num">{formatNumber(totals.manpower)}</div>
+          <div className="mt-1 text-[24px] font-semibold leading-8 num">
+            {formatNumber(totals.manpower)}
+          </div>
         </div>
-        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+        <div className="rounded-lg border border-border bg-card px-4 py-3">
+          <div className="text-[12px] font-medium text-muted-foreground">
             Rows over-completed
           </div>
-          <div className={`mt-0.5 text-[21px] font-semibold num ${totals.overCount > 0 ? "text-[#b42318]" : ""}`}>
+          <div
+            className={`mt-1 text-[24px] font-semibold leading-8 num ${
+              totals.overCount > 0 ? "text-[#b42318]" : ""
+            }`}
+          >
             {totals.overCount}
           </div>
         </div>
-        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-            Unsaved changes
+        <div className="rounded-lg border border-border bg-card px-4 py-3">
+          <div className="text-[12px] font-medium text-muted-foreground">Unsaved changes</div>
+          <div className="mt-1 text-[24px] font-semibold leading-8">
+            {dirty ? "Yes" : "No"}
           </div>
-          <div className="mt-0.5 text-[21px] font-semibold">{dirty ? "Yes" : "No"}</div>
         </div>
       </div>
 
@@ -533,20 +531,22 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
         flush
       >
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1180px] border-collapse text-[12.5px]">
+          <table className="w-full min-w-[1180px] border-collapse text-[13px]">
             <thead>
-              <tr className="border-b border-border bg-[#f7f9fb] text-[11px] uppercase tracking-[0.03em] text-muted-foreground">
-                <th className="px-3 py-2 pl-4 text-left font-medium">Activity</th>
-                <th className="px-3 py-2 text-left font-medium">Unit</th>
-                <th className="px-3 py-2 text-right font-medium">Total scope</th>
-                <th className="px-3 py-2 text-right font-medium">Opening</th>
-                <th className="px-3 py-2 text-right font-medium">Before today</th>
-                <th className="px-3 py-2 text-right font-medium">Today entered</th>
-                <th className="px-3 py-2 text-right font-medium">Manpower</th>
-                <th className="px-3 py-2 text-right font-medium">Cumulative</th>
-                <th className="px-3 py-2 text-right font-medium">Remaining</th>
-                <th className="px-3 py-2 text-right font-medium">Completion</th>
-                <th className="px-3 py-2 pr-4 text-left font-medium">Remarks</th>
+              <tr className="border-b border-border bg-[#f8fafc] text-[12.5px] font-semibold text-[#526174]">
+                <th className="sticky left-0 z-10 bg-[#f8fafc] px-3 py-2.5 pl-4 text-left">
+                  Activity
+                </th>
+                <th className="px-3 py-2.5 text-left">Unit</th>
+                <th className="px-3 py-2.5 text-right">Total scope</th>
+                <th className="px-3 py-2.5 text-right">Opening</th>
+                <th className="px-3 py-2.5 text-right">Previous</th>
+                <th className="px-3 py-2.5 text-right">Today</th>
+                <th className="px-3 py-2.5 text-right">Manpower</th>
+                <th className="px-3 py-2.5 text-right">Cumulative</th>
+                <th className="px-3 py-2.5 text-right">Balance</th>
+                <th className="px-3 py-2.5 text-right">Completion</th>
+                <th className="px-3 py-2.5 pr-4 text-left">Remarks</th>
               </tr>
             </thead>
             <tbody>
@@ -557,7 +557,10 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                       title="No active activities for this project"
                       description="Add measurable activities on the project page before recording progress."
                       action={
-                        <Link href={`/portal/projects/${projectId}`} className="h-8 inline-flex items-center rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground">
+                        <Link
+                          href={`/portal/projects/${projectId}`}
+                          className={buttonVariants({ variant: "default", size: "sm" })}
+                        >
                           Open project
                         </Link>
                       }
@@ -568,12 +571,15 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                 rows.map((row) => {
                   const math = rowMath(row);
                   return (
-                    <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#fafbfc]">
-                      <td className="px-3 py-2 pl-4 align-top">
-                        <div className="font-medium">{row.activity_name}</div>
-                        <div className="text-[11.5px] text-muted-foreground">
+                    <tr
+                      key={row.activity_id}
+                      className="group border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]"
+                    >
+                      <td className="sticky left-0 z-10 border-r border-border bg-card px-3 py-2 pl-4 align-top group-hover:bg-[#f8fafc]">
+                        <div className="font-medium text-foreground">{row.activity_name}</div>
+                        <div className="num text-[11.5px] text-muted-foreground">
                           {row.activity_code}
-                          {row.target_date ? ` · target ${formatDate(row.target_date).slice(0, 10)}` : ""}
+                          {row.target_date ? ` · target ${formatDate(row.target_date)}` : ""}
                         </div>
                       </td>
                       <td className="px-3 py-2 align-top text-muted-foreground">{row.unit_symbol}</td>
@@ -590,7 +596,7 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                           value={row.quantity}
                           disabled={!editable || busy}
                           onChange={(event) => updateRow(row.activity_id, { quantity: event.target.value })}
-                          className="h-7 w-24 rounded-[3px] border border-input bg-white px-2 text-right text-[12.5px] num focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:bg-[#f2f4f6]"
+                          className="h-8 w-24 rounded-md border border-border-strong bg-[#f4f8fc] px-2 text-right text-[13px] num text-foreground transition-colors duration-150 focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:bg-[#f4f6f8] disabled:text-muted-foreground"
                         />
                       </td>
                       <td className="px-3 py-2 align-top">
@@ -603,7 +609,7 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                           value={row.manpower}
                           disabled={!editable || busy}
                           onChange={(event) => updateRow(row.activity_id, { manpower: event.target.value })}
-                          className="h-7 w-16 rounded-[3px] border border-input bg-white px-2 text-right text-[12.5px] num focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:bg-[#f2f4f6]"
+                          className="h-8 w-16 rounded-md border border-border-strong bg-[#f4f8fc] px-2 text-right text-[13px] num text-foreground transition-colors duration-150 focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:bg-[#f4f6f8] disabled:text-muted-foreground"
                         />
                       </td>
                       <td className="px-3 py-2 text-right align-top num font-medium">{formatNumber(math.cumulative)}</td>
@@ -622,7 +628,7 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                           maxLength={500}
                           placeholder="—"
                           onChange={(event) => updateRow(row.activity_id, { remarks: event.target.value })}
-                          className="h-7 w-full min-w-36 rounded-[3px] border border-input bg-white px-2 text-[12.5px] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:bg-[#f2f4f6]"
+                          className="h-8 w-full min-w-36 rounded-md border border-border-strong bg-[#f4f8fc] px-2 text-[13px] text-foreground transition-colors duration-150 placeholder:text-[#8a97a4] focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:bg-[#f4f6f8] disabled:text-muted-foreground"
                         />
                       </td>
                     </tr>
@@ -632,22 +638,94 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
             </tbody>
           </table>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-[11.5px] text-muted-foreground">
-          <span>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[12.5px]">
+          <span className="text-muted-foreground">
             Blank rows are ignored. Quantities are never summed across different units of measurement.
-          </span>
-          <span>
-            {dirty ? "Unsaved changes — use Save draft." : reportId ? `Report #${reportId} saved.` : "No report saved yet."}
           </span>
         </div>
       </Panel>
+
+      {/* Sticky action bar */}
+      <div className="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-[0_1px_3px_rgba(23,33,43,0.08)]">
+        <div className="flex flex-wrap items-center gap-3 text-[12.5px] text-muted-foreground">
+          {reportStatus ? (
+            <StatusBadge status={reportStatus} />
+          ) : (
+            <StatusBadge status="draft" label="New report" />
+          )}
+          <span>
+            {dirty ? (
+              <span className="font-medium text-[#996515]">Unsaved changes</span>
+            ) : reportId ? (
+              <>Report #{reportId} saved</>
+            ) : (
+              <>Not saved yet</>
+            )}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/portal/reports/daily"
+            className={buttonVariants({ variant: "ghost" })}
+          >
+            Cancel
+          </Link>
+          {editable ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setFormError(null);
+                  setPendingAction("save");
+                  saveMutation.mutate({ allowOver: false });
+                }}
+              >
+                <Save className="size-4" /> Save draft
+              </Button>
+              {can("dpr.submit") ? (
+                <Button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setFormError(null);
+                    setPendingAction("submit");
+                    saveMutation.mutate({ allowOver: false, nextStatus: "submit" });
+                  }}
+                >
+                  <CheckCircle2 className="size-4" /> Save and submit
+                </Button>
+              ) : null}
+            </>
+          ) : null}
+          {reportStatus === "submitted" && !own && can("dpr.verify") ? (
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => transitionMutation.mutate("review")}
+            >
+              Verify report
+            </Button>
+          ) : null}
+          {reportStatus === "reviewed" && !own && can("dpr.approve") ? (
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => transitionMutation.mutate("approve")}
+            >
+              Approve report
+            </Button>
+          ) : null}
+        </div>
+      </div>
 
       {/* Over-completion confirmation */}
       <Dialog open={overCompletion !== null} onOpenChange={(open) => !open && setOverCompletion(null)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="size-4 text-[#a66a15]" />
+              <AlertTriangle className="size-4 text-[#996515]" />
               Confirm over-completion
             </DialogTitle>
             <DialogDescription>
@@ -658,11 +736,11 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
           <div className="max-h-64 overflow-y-auto rounded-[3px] border border-border">
             <table className="w-full text-[12.5px]">
               <thead>
-                <tr className="border-b border-border bg-[#f7f9fb] text-[11px] uppercase text-muted-foreground">
-                  <th className="px-3 py-1.5 text-left font-medium">Activity</th>
-                  <th className="px-3 py-1.5 text-right font-medium">Planned</th>
-                  <th className="px-3 py-1.5 text-right font-medium">Reported</th>
-                  <th className="px-3 py-1.5 text-right font-medium">Excess</th>
+                <tr className="border-b border-border bg-[#f8fafc] text-[12px] font-semibold text-[#526174]">
+                  <th className="px-3 py-2 text-left">Activity</th>
+                  <th className="px-3 py-2 text-right">Planned</th>
+                  <th className="px-3 py-2 text-right">Reported</th>
+                  <th className="px-3 py-2 text-right">Excess</th>
                 </tr>
               </thead>
               <tbody>
@@ -708,34 +786,57 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
 
 function EntryPageInner() {
   const searchParams = useSearchParams();
-  const { session } = useAuth();
+  const { session, can } = useAuth();
   const project = searchParams.get("project") ?? String(session?.workspace?.project_id ?? "");
   const date = searchParams.get("date") || todayIso();
 
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs
-            items={[
-              { label: "Management Portal", href: "/portal/dashboard" },
-              { label: "Daily Progress Reports", href: "/portal/reports/daily" },
-              { label: project ? "Record Daily Progress" : "Select project" },
-            ]}
-          />
+        title="Daily progress report"
+        subtitle={
+          project
+            ? "Spreadsheet-style entry with live cumulative, balance and completion calculations"
+            : "Choose a project and reporting date to open the entry sheet"
         }
-        title="Record Daily Progress"
-        subtitle="Spreadsheet-style entry sheet with live cumulative, remaining and completion calculations"
+        actions={
+          can("excel_import.upload") ? (
+            <Link
+              href="/portal/reports/excel"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <FileSpreadsheet className="size-3.5" /> Upload Excel
+            </Link>
+          ) : null
+        }
       />
-      {project ? <>
-        <div className="mb-3 flex items-center gap-2 text-sm">
-          <label htmlFor="sheet-date">Reporting date</label>
-          <TextInput type="date" className="max-w-44" value={date} id="sheet-date" max={todayIso()} onChange={e => {
-            if (e.target.value) window.location.assign(`/portal/reports/daily/entry?project=${encodeURIComponent(project)}&date=${e.target.value}`);
-          }} />
-        </div>
-        <EntrySheet key={`${project}-${date}`} projectId={project} date={date} />
-      </> : <EntryPicker />}
+      {project ? (
+        <>
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 whitespace-nowrap text-[13px]">
+              <label htmlFor="sheet-date" className="font-medium text-[#526174]">
+                Reporting date
+              </label>
+              <TextInput
+                type="date"
+                className="max-w-44"
+                value={date}
+                id="sheet-date"
+                max={todayIso()}
+                onChange={(e) => {
+                  if (e.target.value)
+                    window.location.assign(
+                      `/portal/reports/daily/entry?project=${encodeURIComponent(project)}&date=${e.target.value}`,
+                    );
+                }}
+              />
+            </div>
+          </div>
+          <EntrySheet key={`${project}-${date}`} projectId={project} date={date} />
+        </>
+      ) : (
+        <EntryPicker />
+      )}
     </div>
   );
 }

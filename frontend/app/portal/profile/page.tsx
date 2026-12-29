@@ -3,21 +3,22 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
-import { KeyRound, RefreshCw, ShieldCheck, UserRound } from "lucide-react";
+import { KeyRound, RefreshCw, UserRound } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import type { SessionInfo } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { EmptyState } from "@/components/shared/Controls";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { DataTable, TableShell, TextCell } from "@/components/shared/Table";
+import { Button } from "@/components/ui/button";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-[#eef1f4] py-2 last:border-0">
-      <span className="text-[12px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+      <span className="text-[12.5px] font-medium text-[#526174]">
         {label}
       </span>
       <span className="text-right text-[13px] text-foreground">{value ?? "—"}</span>
@@ -76,10 +77,7 @@ export default function ProfilePage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "My Profile" }]} />
-        }
-        title="My Profile"
+        title="My profile"
         subtitle={
           <>
             {session.role_label}
@@ -87,18 +85,21 @@ export default function ProfilePage() {
           </>
         }
         actions={
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => router.push("/portal/profile/change-password")}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium text-foreground hover:bg-muted"
           >
             <KeyRound className="size-3.5" /> Change password
-          </button>
+          </Button>
         }
       />
 
       {switchError ? (
-        <div className="mb-4 rounded-[4px] border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-[12.5px] text-destructive">
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-3.5 py-2.5 text-[12.5px] text-[#b42318]"
+        >
           {switchError}
         </div>
       ) : null}
@@ -219,7 +220,7 @@ export default function ProfilePage() {
               {assignments.map((assignment) => (
                 <tr
                   key={assignment.id}
-                  className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]"
+                  className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]"
                 >
                   <td className="px-3 py-2.5 pl-4">
                     <div className="font-medium">{assignment.role_label}</div>
@@ -249,15 +250,15 @@ export default function ProfilePage() {
                   </TextCell>
                   <td className="px-3 py-2.5 pr-4 text-right">
                     {assignment.is_active && assignment.id !== activeId ? (
-                      <button
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         disabled={switchMutation.isPending}
                         onClick={() => switchMutation.mutate(assignment.id)}
-                        className="inline-flex h-7 items-center gap-1.5 rounded-[3px] border border-border bg-white px-2.5 text-[12px] font-medium hover:border-primary hover:text-primary disabled:opacity-50"
                       >
                         <RefreshCw className={`size-3 ${switchMutation.isPending ? "animate-spin" : ""}`} />
                         Switch
-                      </button>
+                      </Button>
                     ) : assignment.id === activeId ? (
                       <span className="text-[12px] text-muted-foreground">In use</span>
                     ) : null}
@@ -282,10 +283,9 @@ export default function ProfilePage() {
           {(session.permissions ?? []).map((code) => (
             <span
               key={code}
-              className="inline-flex items-center gap-1 rounded-[3px] border border-border bg-[#f7f9fb] px-2 py-0.5 text-[12px]"
+              className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-0.5 text-[12px] text-[#526174]"
               title={code}
             >
-              <ShieldCheck className="size-3 text-primary" strokeWidth={1.75} />
               {permissionLabels.get(code) ?? humanise(code)}
             </span>
           ))}

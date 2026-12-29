@@ -10,9 +10,9 @@ import { api, ApiError } from "@/lib/api/client";
 import type { Option, Project, WeeklyReportPayload } from "@/lib/api/types";
 import { useDivisions } from "@/lib/hooks";
 import { formatDate, formatNumber, formatPercent } from "@/lib/format";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
-import { Field, SelectControl, TextInput, EmptyState } from "@/components/shared/Controls";
+import { Toolbar, Field, SelectControl, TextInput, EmptyState } from "@/components/shared/Controls";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 
@@ -100,90 +100,84 @@ function WeeklyPageInner() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs
-            items={[
-              { label: "Management Portal", href: "/portal/dashboard" },
-              { label: "Weekly Progress Reports" },
-            ]}
-          />
-        }
-        title="Weekly Progress Reports"
+        title="Weekly reports"
         subtitle="Consolidates daily entries for any period, with opening balance, daily columns, totals and completion"
         actions={
           <>
             {can("excel_import.upload") && (
               <Link
                 href="/portal/reports/excel"
-                className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-white px-3 text-[13px] font-medium hover:bg-[#f4f7fa]"
               >
                 <FileSpreadsheet className="size-3.5" /> Upload Excel
               </Link>
             )}
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => void refetch()}
               disabled={!projectId}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted disabled:opacity-50"
+              aria-label="Refresh weekly report"
             >
-              <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
-            </button>
-            {can("weekly.export") && <Button type="button" className="h-8" disabled={!projectId || exporting} onClick={() => void exportReport()}>
-              {exporting ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Download className="size-3.5 animate-pulse" /> Preparing…
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5">
-                  <FileSpreadsheet className="size-3.5" /> Export Excel
-                </span>
-              )}
-            </Button>}
+              <RefreshCw className={isFetching ? "animate-spin" : ""} />
+            </Button>
+            {can("weekly.export") && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!projectId || exporting}
+                onClick={() => void exportReport()}
+              >
+                <Download className={exporting ? "animate-pulse" : ""} />
+                {exporting ? "Preparing…" : "Export Excel"}
+              </Button>
+            )}
           </>
         }
       />
 
-      <Panel className="mb-4">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <Field label="Division" htmlFor="wr-division">
-            <SelectControl
-              id="wr-division"
-              value={division}
-              onChange={(value) => {
-                setDivision(value);
-                setProjectId("");
-              }}
-              options={divisionOptions}
-              placeholder="All divisions"
-            />
-          </Field>
-          <Field label="Project" htmlFor="wr-project" className="xl:col-span-2">
-            <SelectControl
-              id="wr-project"
-              value={projectId}
-              onChange={setProjectId}
-              options={projectOptions}
-              placeholder={projectsLoading ? "Loading projects…" : "Select a project…"}
-            />
-          </Field>
-          <Field label="Period start" htmlFor="wr-start">
-            <TextInput id="wr-start" type="date" value={start} onChange={(event) => setStart(event.target.value)} />
-          </Field>
-          <Field label="Period end" htmlFor="wr-end">
-            <TextInput id="wr-end" type="date" value={end} min={start} onChange={(event) => setEnd(event.target.value)} />
-          </Field>
-        </div>
-        {exportError ? (
-          <p className="mt-3 rounded-[3px] border border-[#f0c9c4] bg-[#fbeae8] px-3 py-2 text-[12.5px] text-[#8f1d14]">
-            {exportError}
-          </p>
-        ) : null}
-        {!projectId ? (
-          <p className="mt-3 text-[12.5px] text-muted-foreground">
-            Select a project to generate the weekly report preview.
-          </p>
-        ) : null}
-      </Panel>
+      <Toolbar className="mb-4">
+        <Field label="Division" htmlFor="wr-division" className="w-44">
+          <SelectControl
+            id="wr-division"
+            value={division}
+            onChange={(value) => {
+              setDivision(value);
+              setProjectId("");
+            }}
+            options={divisionOptions}
+            placeholder="All divisions"
+          />
+        </Field>
+        <Field label="Project" htmlFor="wr-project" className="w-80">
+          <SelectControl
+            id="wr-project"
+            value={projectId}
+            onChange={setProjectId}
+            options={projectOptions}
+            placeholder={projectsLoading ? "Loading projects…" : "Select a project…"}
+          />
+        </Field>
+        <Field label="Period start" htmlFor="wr-start" className="w-44">
+          <TextInput id="wr-start" type="date" value={start} onChange={(event) => setStart(event.target.value)} />
+        </Field>
+        <Field label="Period end" htmlFor="wr-end" className="w-44">
+          <TextInput id="wr-end" type="date" value={end} min={start} onChange={(event) => setEnd(event.target.value)} />
+        </Field>
+      </Toolbar>
+
+      {exportError ? (
+        <p className="mb-3 rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-3 py-2 text-[12.5px] text-[#b42318]">
+          {exportError}
+        </p>
+      ) : null}
+      {!projectId ? (
+        <p className="mb-3 text-[12.5px] text-muted-foreground">
+          Select a project to generate the weekly report preview.
+        </p>
+      ) : null}
 
       {!projectId ? (
         <Panel>
@@ -194,8 +188,8 @@ function WeeklyPageInner() {
         </Panel>
       ) : isLoading ? (
         <div className="space-y-3">
-          <div className="h-16 animate-pulse rounded bg-[#eef1f4]" />
-          <div className="h-72 animate-pulse rounded bg-[#eef1f4]" />
+          <div className="h-16 animate-pulse rounded-lg bg-[#eef1f4]" />
+          <div className="h-72 animate-pulse rounded-lg bg-[#eef1f4]" />
         </div>
       ) : isError || !data ? (
         <Panel>
@@ -235,16 +229,16 @@ function WeeklyPageInner() {
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div>
-                  <div className="text-[11px] uppercase tracking-[0.04em] text-muted-foreground">Activities</div>
-                  <div className="text-[21px] font-semibold num">{data.summary.activities}</div>
+                  <div className="text-[12px] text-muted-foreground">Activities</div>
+                  <div className="num text-[21px] font-semibold">{data.summary.activities}</div>
                 </div>
                 <div>
-                  <div className="text-[11px] uppercase tracking-[0.04em] text-muted-foreground">Measurable</div>
-                  <div className="text-[21px] font-semibold num">{data.summary.measurable_activities}</div>
+                  <div className="text-[12px] text-muted-foreground">Measurable</div>
+                  <div className="num text-[21px] font-semibold">{data.summary.measurable_activities}</div>
                 </div>
                 <div>
-                  <div className="text-[11px] uppercase tracking-[0.04em] text-muted-foreground">Indicative progress</div>
-                  <div className="text-[21px] font-semibold num">
+                  <div className="text-[12px] text-muted-foreground">Indicative progress</div>
+                  <div className="num text-[21px] font-semibold">
                     {data.summary.indicative_progress === null ? "—" : formatPercent(data.summary.indicative_progress)}
                   </div>
                 </div>
@@ -252,25 +246,28 @@ function WeeklyPageInner() {
             </div>
           </Panel>
 
-          <Panel title="Weekly progress matrix" description={data.methodology} flush>
+          <Panel
+            title="Weekly progress matrix"
+            flush
+          >
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1100px] border-collapse text-[12.5px]">
                 <thead>
-                  <tr className="border-b border-border bg-[#f7f9fb] text-[11px] uppercase tracking-[0.03em] text-muted-foreground">
-                    <th rowSpan={2} className="px-3 py-2 pl-4 text-left font-medium align-bottom">Activity</th>
-                    <th rowSpan={2} className="px-3 py-2 text-left font-medium align-bottom">Unit</th>
-                    <th rowSpan={2} className="px-3 py-2 text-right font-medium align-bottom">Total scope</th>
-                    <th rowSpan={2} className="px-3 py-2 text-right font-medium align-bottom">Opening</th>
+                  <tr className="border-b border-border bg-[#f8fafc] text-[12px] text-[#526174]">
+                    <th rowSpan={2} className="px-3 py-2 pl-4 text-left font-semibold align-bottom">Activity</th>
+                    <th rowSpan={2} className="px-3 py-2 text-left font-semibold align-bottom">Unit</th>
+                    <th rowSpan={2} className="px-3 py-2 text-right font-semibold align-bottom">Total scope</th>
+                    <th rowSpan={2} className="px-3 py-2 text-right font-semibold align-bottom">Opening</th>
                     {dates.map((iso) => (
-                      <th key={iso} className="px-2 py-2 text-right font-medium">
+                      <th key={iso} className="px-2 py-2 text-right font-semibold">
                         {formatDate(iso).slice(0, 6)}
                       </th>
                     ))}
-                    <th rowSpan={2} className="px-3 py-2 text-right font-medium align-bottom">Period total</th>
-                    <th rowSpan={2} className="px-3 py-2 text-right font-medium align-bottom">Cumulative</th>
-                    <th rowSpan={2} className="px-3 py-2 text-right font-medium align-bottom">Remaining</th>
-                    <th rowSpan={2} className="px-3 py-2 text-right font-medium align-bottom">Completion</th>
-                    <th rowSpan={2} className="px-3 py-2 pr-4 text-left font-medium align-bottom">Remarks</th>
+                    <th rowSpan={2} className="px-3 py-2 text-right font-semibold align-bottom">Period total</th>
+                    <th rowSpan={2} className="px-3 py-2 text-right font-semibold align-bottom">Cumulative</th>
+                    <th rowSpan={2} className="px-3 py-2 text-right font-semibold align-bottom">Remaining</th>
+                    <th rowSpan={2} className="px-3 py-2 text-right font-semibold align-bottom">Completion</th>
+                    <th rowSpan={2} className="px-3 py-2 pr-4 text-left font-semibold align-bottom">Remarks</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -285,7 +282,7 @@ function WeeklyPageInner() {
                     </tr>
                   ) : (
                     data.rows.map((row) => (
-                      <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#fafbfc]">
+                      <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2 pl-4">
                           <div className="font-medium">{row.activity_name}</div>
                           <div className="text-[11.5px] text-muted-foreground">
@@ -294,24 +291,24 @@ function WeeklyPageInner() {
                           </div>
                         </td>
                         <td className="px-3 py-2 text-muted-foreground">{row.unit_symbol}</td>
-                        <td className="px-3 py-2 text-right num">{formatNumber(row.total_quantity)}</td>
-                        <td className="px-3 py-2 text-right num text-muted-foreground">{formatNumber(row.opening_completed)}</td>
+                        <td className="num px-3 py-2 text-right">{formatNumber(row.total_quantity)}</td>
+                        <td className="num px-3 py-2 text-right text-muted-foreground">{formatNumber(row.opening_completed)}</td>
                         {dates.map((iso) => {
                           const value = row.daily[iso];
                           return (
-                            <td key={iso} className={`px-2 py-2 text-right num ${value ? "font-medium" : "text-[#c3ccd4]"}`}>
+                            <td key={iso} className={`num px-2 py-2 text-right ${value ? "font-medium" : "text-muted-foreground/50"}`}>
                               {value ? formatNumber(value) : "·"}
                             </td>
                           );
                         })}
-                        <td className="px-3 py-2 text-right num font-medium">{formatNumber(row.period_total)}</td>
-                        <td className="px-3 py-2 text-right num font-medium">{formatNumber(row.cumulative_completed)}</td>
-                        <td className={`px-3 py-2 text-right num ${row.remaining_quantity < 0 ? "text-[#b42318]" : "text-muted-foreground"}`}>
+                        <td className="num px-3 py-2 text-right font-medium">{formatNumber(row.period_total)}</td>
+                        <td className="num px-3 py-2 text-right font-medium">{formatNumber(row.cumulative_completed)}</td>
+                        <td className={`num px-3 py-2 text-right ${row.remaining_quantity < 0 ? "text-critical" : "text-muted-foreground"}`}>
                           {formatNumber(row.remaining_quantity)}
                         </td>
-                        <td className="px-3 py-2 text-right num">
+                        <td className="num px-3 py-2 text-right">
                           {row.completion_percent === null ? "—" : formatPercent(row.completion_percent)}
-                          {row.over_completed ? <span className="ml-1 text-[#b42318]">▲</span> : null}
+                          {row.over_completed ? <span className="ml-1 text-critical">▲</span> : null}
                         </td>
                         <td className="px-3 py-2 pr-4 text-muted-foreground">{row.remarks || "—"}</td>
                       </tr>
@@ -321,9 +318,15 @@ function WeeklyPageInner() {
               </table>
             </div>
             <div className="border-t border-border px-4 py-2.5 text-[11.5px] text-muted-foreground">
-              Opening = cumulative work completed before the period start. Period total = sum of daily
-              entries in the period. Cumulative = opening + period total. Daily columns are never
-              summed across different units of measurement at the report level.
+              <details>
+                <summary className="cursor-pointer select-none font-medium">How these figures are calculated</summary>
+                <p className="mt-1.5">
+                  Opening = cumulative work completed before the period start. Period total = sum of daily
+                  entries in the period. Cumulative = opening + period total. Daily columns are never
+                  summed across different units of measurement at the report level.
+                </p>
+                {data.methodology ? <p className="mt-1.5">{data.methodology}</p> : null}
+              </details>
             </div>
           </Panel>
         </>
@@ -337,8 +340,8 @@ export default function WeeklyReportsPage() {
     <React.Suspense
       fallback={
         <div className="space-y-3">
-          <div className="h-16 animate-pulse rounded bg-[#eef1f4]" />
-          <div className="h-64 animate-pulse rounded bg-[#eef1f4]" />
+          <div className="h-16 animate-pulse rounded-lg bg-[#eef1f4]" />
+          <div className="h-64 animate-pulse rounded-lg bg-[#eef1f4]" />
         </div>
       }
     >

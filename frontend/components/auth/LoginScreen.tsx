@@ -3,21 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, TrainFront } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
-
-function brandMark(size = "size-9") {
-  return (
-    <img
-      src="/indian-railways.svg"
-      alt=""
-      aria-hidden
-      className={`${size} shrink-0 rounded-full`}
-    />
-  );
-}
 
 // Demo password banner + account picker are opt-in: the value is inlined at
 // build time, so the UI only shows them when NEXT_PUBLIC_DEMO_PASSWORD is
@@ -36,19 +25,70 @@ const demoAccounts = [
   ["demo.admin", "System administrator"],
 ];
 
+/** Understated railway track geometry — original line art, low opacity. */
+function TrackIllustration() {
+  return (
+    <svg
+      viewBox="0 0 640 160"
+      fill="none"
+      aria-hidden
+      className="w-full max-w-lg text-white/10"
+    >
+      {/* Two rails converging slightly toward the horizon */}
+      <path d="M40 140 L300 60" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M90 148 L320 64" stroke="currentColor" strokeWidth="1.5" />
+      {/* Sleepers */}
+      {Array.from({ length: 9 }).map((_, i) => {
+        const t = i / 8;
+        const x1 = 40 + t * 260;
+        const y1 = 140 - t * 80;
+        const x2 = 90 + t * 230;
+        const y2 = 148 - t * 84;
+        return (
+          <line
+            key={i}
+            x1={x1}
+            y1={y1}
+            x2={x2}
+            y2={y2}
+            stroke="currentColor"
+            strokeWidth="1"
+          />
+        );
+      })}
+      {/* Distant signal post */}
+      <line x1="470" y1="40" x2="470" y2="120" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="462" y="34" width="16" height="26" rx="3" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="470" cy="44" r="3" fill="currentColor" />
+      {/* Subtle horizon line */}
+      <line x1="0" y1="152" x2="640" y2="152" stroke="currentColor" strokeWidth="1" />
+    </svg>
+  );
+}
+
 /** Institutional sign-in screen served at both `/` and `/login`. */
 export function LoginScreen() {
   const router = useRouter();
   const { session, loading, expired, login } = useAuth();
   const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [touched, setTouched] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
+  const usernameMissing = touched && !username.trim();
+  const passwordMissing = touched && !password;
+
   const accountPicker = demoPassword && (
-    <section aria-label="Demo accounts" className="rounded-[5px] border border-[#33506b] bg-nav p-4 text-white">
-      <h2 className="text-[15px] font-semibold">Demo accounts</h2>
-      <p className="mb-3 mt-1 text-[12.5px] text-[#c3d0dc]">Select an account to fill in both sign-in fields.</p>
+    <section
+      aria-label="Demo accounts"
+      className="rounded-lg border border-border bg-card p-4"
+    >
+      <h2 className="text-[13.5px] font-semibold">Demo accounts</h2>
+      <p className="mb-3 mt-1 text-[12.5px] text-muted-foreground">
+        Select an account to fill in both sign-in fields.
+      </p>
       <div className="grid grid-cols-2 gap-2">
         {demoAccounts.map(([name, role]) => (
           <button
@@ -61,10 +101,10 @@ export function LoginScreen() {
               setPassword(demoPassword);
               setError(null);
             }}
-            className="rounded-[4px] border border-[#33506b] bg-[#1a3247] px-2.5 py-2 text-left hover:border-[#9ec6e8] focus-visible:outline-2 focus-visible:outline-white aria-pressed:border-[#9ec6e8] aria-pressed:bg-[#244967]"
+            className="rounded-md border border-border bg-white px-2.5 py-2 text-left transition-colors duration-150 hover:border-border-strong hover:bg-[#f8fafc] focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-[#eff6fc]"
           >
-            <code className="block text-[12px] font-semibold sm:text-[13px]">{name}</code>
-            <span className="block text-[11.5px] text-[#c3d0dc]">{role}</span>
+            <code className="block text-[12px] font-semibold sm:text-[12.5px]">{name}</code>
+            <span className="block text-[11.5px] text-muted-foreground">{role}</span>
           </button>
         ))}
       </div>
@@ -79,6 +119,7 @@ export function LoginScreen() {
 
   const signIn = async (event?: React.FormEvent) => {
     event?.preventDefault();
+    setTouched(true);
     if (!username.trim() || !password) return;
     setBusy(true);
     setError(null);
@@ -96,51 +137,72 @@ export function LoginScreen() {
   };
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]">
       {/* Brand panel */}
-      <div className="relative hidden flex-col justify-between gap-6 bg-nav px-10 py-8 lg:flex">
+      <div className="relative hidden flex-col justify-between bg-nav px-12 py-10 lg:flex">
         <div>
-          <Link href="/about" className="inline-flex items-center gap-2.5">
-            {brandMark("size-9")}
+          <Link href="/about" className="inline-flex items-center gap-3">
+            <span
+              className="flex size-9 items-center justify-center rounded-md border border-[#2c4a66] bg-nav-surface text-[#9ec2e0]"
+              aria-hidden
+            >
+              <TrainFront className="size-5" strokeWidth={1.75} />
+            </span>
             <span>
-              <span className="block text-[15px] font-semibold leading-5 text-white">ECR S&amp;T</span>
-              <span className="block text-[11.5px] leading-5 text-[#8ea3b5]">Management System</span>
+              <span className="block text-[15px] font-semibold leading-5 text-white">
+                East Central Railway
+              </span>
+              <span className="block text-[12.5px] leading-5 text-[#8ba0b4]">
+                Signal &amp; Telecommunication Department
+              </span>
             </span>
           </Link>
 
-          <div className={demoPassword ? "mt-7 max-w-md" : "mt-14 max-w-md"}>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7d92a6]">
-              Signal &amp; Telecommunication Department
+          <div className="mt-16 max-w-md">
+            <p className="text-[12.5px] font-medium leading-5 text-[#8ba0b4]">
+              Zonal Headquarters, Hajipur
             </p>
-            <h1 className="mt-3 text-[30px] font-semibold leading-9 text-white">
-              Integrated Project Monitoring &amp; Reporting Portal
+            <h1 className="mt-3 text-[30px] font-semibold leading-9 tracking-[-0.015em] text-white">
+              Project Monitoring &amp;
+              <br />
+              Reporting Portal
             </h1>
-            <p className="mt-4 text-[13.5px] leading-6 text-[#c3d0dc]">
-              Sign in with the credentials issued to you by your system administrator to record
-              daily progress, track physical completion against planned scope and generate weekly
-              reports for headquarters and the five divisions of East Central Railway.
+            <p className="mt-4 max-w-sm text-[14px] leading-6 text-[#b9c7d4]">
+              Centralised access to project progress, daily reporting and
+              departmental operations.
             </p>
           </div>
         </div>
 
-        {accountPicker || <div className="rounded-[4px] border border-[#2b445c] bg-[#1a3247] px-4 py-3.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7d92a6]">
-            Authorised access only
-          </p>
-          <p className="mt-1 text-[12px] leading-5 text-[#c3d0dc]">
-            This is an internal departmental system. All activity is recorded against your
-            identity. For account access or password assistance, contact your system
-            administrator.
-          </p>
-        </div>}
+        <div className="absolute inset-x-0 bottom-0 px-12">
+          <div className="max-w-lg opacity-90">
+            <TrackIllustration />
+          </div>
+        </div>
+
+        <div className="relative z-10 flex items-end justify-between gap-6">
+          {demoPassword ? (
+            <div className="max-w-md">{accountPicker}</div>
+          ) : (
+            <p className="max-w-xs text-[12px] leading-5 text-[#8ba0b4]">
+              Authorised departmental access only. All activity is recorded
+              against your identity.
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Form panel */}
-      <div className="flex items-center justify-center bg-background px-5 py-10">
-        <div className="w-full max-w-md">
-          <div className="mb-6 flex items-center justify-between lg:hidden">
+      <div className="flex flex-col justify-center bg-white px-5 py-10 lg:bg-[#f8fafc]">
+        <div className="mx-auto w-full max-w-[380px]">
+          <div className="mb-8 flex items-center justify-between lg:hidden">
             <Link href="/about" className="flex items-center gap-2">
-              {brandMark("size-8")}
+              <span
+                className="flex size-8 items-center justify-center rounded-md bg-nav text-[#9ec2e0]"
+                aria-hidden
+              >
+                <TrainFront className="size-[18px]" strokeWidth={1.75} />
+              </span>
               <span className="text-[14px] font-semibold">ECR S&amp;T</span>
             </Link>
             <Link href="/about" className="text-[13px] font-medium text-primary hover:underline">
@@ -148,25 +210,38 @@ export function LoginScreen() {
             </Link>
           </div>
 
-          <h2 className="text-[20px] font-semibold">Sign in</h2>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            East Central Railway · Employee access
+          <h2 className="text-2xl font-semibold leading-8 tracking-[-0.01em]">
+            Employee sign in
+          </h2>
+          <p className="mt-1.5 text-[13.5px] text-muted-foreground">
+            Use your departmental credentials to continue.
           </p>
 
-          <form className="mt-5 space-y-3.5" onSubmit={signIn}>
+          <form className="mt-6 space-y-4" onSubmit={signIn} noValidate>
             {demoPassword && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[#c7d7e6] bg-[#edf4fa] px-3 py-2.5 text-[13px] text-[#1c4f7a]">
-                <span>Demo password: <code className="select-all font-semibold">{demoPassword}</code></span>
-                <button type="button" onClick={() => setPassword(demoPassword)} className="font-medium underline underline-offset-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#cfdff0] bg-[#eff6fc] px-3 py-2.5 text-[13px] text-[#245f93]">
+                <span>
+                  Demo password:{" "}
+                  <code className="select-all font-semibold">{demoPassword}</code>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPassword(demoPassword)}
+                  className="font-medium underline underline-offset-2"
+                >
                   Use password
                 </button>
               </div>
             )}
-            {expired && <p role="status" className="text-sm text-amber-900">Your session has expired. Sign in again to continue.</p>}
+            {expired ? (
+              <p role="status" className="text-[13px] text-[#996515]">
+                Your session has expired. Sign in again to continue.
+              </p>
+            ) : null}
             {error ? (
               <div
                 role="alert"
-                className="rounded-[3px] border border-[#f0c9c4] bg-[#fbeae8] px-3 py-2 text-[12.5px] text-[#8f1d14]"
+                className="rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-3 py-2.5 text-[13px] leading-5 text-[#b42318]"
               >
                 {error}
               </div>
@@ -175,62 +250,101 @@ export function LoginScreen() {
             <div>
               <label
                 htmlFor="username"
-                className="mb-1 block text-[11.5px] font-medium uppercase tracking-[0.04em] text-muted-foreground"
+                className="mb-1.5 block text-[12.5px] font-medium text-[#526174]"
               >
-                Employee ID / Username
+                Employee ID or username
               </label>
               <input
                 id="username"
                 autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                aria-invalid={usernameMissing || undefined}
+                aria-describedby={usernameMissing ? "username-error" : undefined}
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
-                placeholder="Employee ID or username"
-                className="h-9 w-full rounded-[3px] border border-input bg-white px-3 text-[13.5px] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40"
+                placeholder="e.g. ECR12345 or demo.je.see"
+                className="h-10 w-full rounded-md border border-border-strong bg-white px-3 text-[13.5px] transition-colors duration-150 placeholder:text-[#8a97a4] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
               />
+              {usernameMissing ? (
+                <p id="username-error" role="alert" className="mt-1 text-[12px] text-[#b42318]">
+                  Enter your employee ID or username.
+                </p>
+              ) : null}
             </div>
+
             <div>
               <label
                 htmlFor="password"
-                className="mb-1 block text-[11.5px] font-medium uppercase tracking-[0.04em] text-muted-foreground"
+                className="mb-1.5 block text-[12.5px] font-medium text-[#526174]"
               >
                 Password
               </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="••••••••"
-                className="h-9 w-full rounded-[3px] border border-input bg-white px-3 text-[13.5px] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40"
-              />
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  aria-invalid={passwordMissing || undefined}
+                  aria-describedby={passwordMissing ? "password-error" : undefined}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Enter your password"
+                  className="h-10 w-full rounded-md border border-border-strong bg-white px-3 pr-10 text-[13.5px] transition-colors duration-150 placeholder:text-[#8a97a4] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-[#68778a] transition-colors duration-150 hover:bg-muted hover:text-foreground"
+                  tabIndex={-1}
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-4" strokeWidth={1.75} />
+                  ) : (
+                    <Eye className="size-4" strokeWidth={1.75} />
+                  )}
+                </button>
+              </div>
+              {passwordMissing ? (
+                <p id="password-error" role="alert" className="mt-1 text-[12px] text-[#b42318]">
+                  Enter your password.
+                </p>
+              ) : null}
             </div>
 
             <Button
               type="submit"
-              className="h-9 w-full"
-              disabled={busy || !username || !password}
+              className="h-10 w-full"
+              disabled={busy}
             >
               {busy ? "Signing in…" : "Sign in"}
             </Button>
           </form>
 
-          {accountPicker && <div className="mt-5 lg:hidden">{accountPicker}</div>}
+          <p className="mt-4 text-[12.5px] leading-5 text-muted-foreground">
+            For account assistance, contact your system administrator.
+          </p>
 
-          <div className="mt-6 flex items-start gap-2 rounded-[4px] border border-border bg-card p-3.5 text-[12px] leading-5 text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" strokeWidth={1.75} />
-            <p>
-              Sessions expire after 12 hours of inactivity. Multiple role assignments, if any,
-              are selected after sign-in. Need help? Contact your system administrator for
-              password assistance.
+          {accountPicker ? <div className="mt-6 lg:hidden">{accountPicker}</div> : null}
+
+          <div className="mt-8 border-t border-border pt-4">
+            <p className="text-[12px] leading-5 text-muted-foreground">
+              East Central Railway · Hajipur
+              <br />
+              Internal management portal
+            </p>
+            <p className="mt-2 text-[11.5px] text-[#8a97a4]">
+              Demonstration prototype · Version 0.1
+            </p>
+            <p className="mt-1 text-[11.5px]">
+              <Link href="/about" className="text-primary hover:underline underline-offset-2">
+                About this system
+              </Link>
             </p>
           </div>
-
-          <p className="mt-5 text-[11.5px] leading-4 text-muted-foreground">
-            <Link href="/about" className="font-medium text-primary hover:underline">
-              About this system
-            </Link>
-          </p>
         </div>
       </div>
     </div>

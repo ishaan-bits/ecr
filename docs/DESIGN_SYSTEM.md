@@ -1,0 +1,137 @@
+# Design System
+
+Visual language of the ECR S&T Management System. Tokens live in
+`frontend/app/globals.css` (CSS variables + Tailwind `@theme`); shared
+components live in `frontend/components/shared/` and `frontend/components/ui/`.
+
+## Colour palette
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--nav` | `#102438` | Sidebar background |
+| `--nav-surface` | `#172F46` | Sidebar account panel, brand chip |
+| `--nav-active` | `#214564` | Active sidebar item |
+| `--nav-hover` | `#1A3852` | Sidebar hover |
+| `--primary` | `#245F93` | Primary actions, links, accents, active tabs |
+| `--primary-hover` | `#1C4D78` | Primary button hover |
+| `--background` | `#F5F7F9` | Application background |
+| `--card` | `#FFFFFF` | Panels, tables, top bar |
+| `--secondary` | `#F8FAFC` | Table headers, subtle surfaces, row hover |
+| `--foreground` | `#17212E` | Primary text |
+| `--muted-foreground` | `#526174` | Secondary text, table headers, field labels |
+| (muted) | `#68778A` | Tertiary text, placeholders, axis labels |
+| `--border` | `#E1E6EC` | Standard borders, row separators |
+| `--border-strong` | `#CDD5DF` | Input borders, strong separators |
+| `--success` / `--success-bg` | `#18794E` / `#EDF8F1` | Completed, approved, positive figures |
+| `--warning` / `--warning-bg` | `#996515` / `#FFF7E6` | Pending, returned, attention |
+| `--critical` / `--critical-bg` | `#B42318` / `#FEF1F0` | Errors, overdue, blocking issues |
+| `--info` / `--info-bg` | `#245F93` / `#EFF6FC` | Informational, submitted state |
+
+Colour semantics are strict: blue = primary action/navigation, green =
+success, amber = pending/attention, red = errors and overdue work. Colour is
+never decorative; every status is also labelled in text.
+
+Charts use `--chart-1…5` (`#245F93`, `#527EA3`, `#18794E`, `#996515`,
+`#68778A`) with grid lines `#E1E6EC` and axis text `#68778A`.
+
+## Typography
+
+- Family: **Inter** (self-hosted via `next/font`, `--font-inter`) with the
+  system stack as fallback. No runtime font requests.
+- Sentence case everywhere; uppercase reserved for organisational
+  abbreviations (ECR, S&T, DPR, SEE, DSTE, PCSTE, ABS…).
+
+| Role | Size / line-height | Weight |
+| --- | --- | --- |
+| Page title (`PageHeader h1`) | 24px / 32px | 600 |
+| Section heading (`h2`) | 16px / 24px | 600 |
+| Panel heading | 13.5px / 20px | 600 |
+| Subsection (`h3`) | 14px / 20px | 600 |
+| Body | 14px / 21px | 400 |
+| Table data | 13.5px | 400 |
+| Table header | 12.5px | 600, `#526174` |
+| Secondary text | 12–12.5px | 400 |
+| Metric values | 26px / 32px | 600 |
+| Sidebar item | 13.5px | 400 (active 500) |
+
+`font-variant-numeric: tabular-nums` (`.num`) applies to counts, dates,
+percentages, quantities and every numeric table cell.
+
+## Spacing, size and radius
+
+- Spacing scale: 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 px.
+- Page padding (main): 20px mobile → 28px desktop; section gap 16–24px.
+- Inputs and standard buttons: **40px** (`h-10`); compact toolbar buttons
+  and secondary buttons: **32px** (`h-8`); table rows ≈44px (compact 36–40px).
+- Radius: **4px** chips/bars, **6px** buttons/inputs/badges
+  (`rounded-md`), **8px** panels/tables (`rounded-lg`), 12px max.
+- Borders over shadows. Shadows reserved for dropdowns, dialogs and the
+  sticky action bar (`0 1px 3px rgba(23,33,43,.08)`).
+
+## Components
+
+| Component | File | Notes |
+| --- | --- | --- |
+| `PageHeader`, `Breadcrumbs` | `shared/PageHeader.tsx` | 24px title + subtitle + actions; breadcrumbs only where the top bar has no trail |
+| `Panel` | `shared/Panel.tsx` | White surface, compact header, `flush` variant for tables |
+| `Toolbar`, `Field`, `SelectControl`, `TextInput`, `SearchInput`, `EmptyState`, `LoadingRows` | `shared/Controls.tsx` | 40px controls, visible 12.5px labels, sentence case |
+| `DataTable`, `TableShell`, `NumericCell`, `TextCell` | `shared/Table.tsx` | Sentence-case headers, sticky header, tabular numerals, optional `compact` |
+| `MetricStrip`, `ProgressBar` | `shared/MetricStrip.tsx` | Unified metric strip with separators (never KPI card grids); 1.5px progress bars |
+| `StatusBadge`, `DelayBadge`, `statusTone` | `shared/StatusBadge.tsx` | Dot + label chip; single source of status colour |
+| `Button` / `buttonVariants` | `ui/button.tsx` | Variants default/outline/secondary/ghost/destructive; sizes xs(24)/sm(32)/default(40) |
+| Sidebar/topbar shell | `layout/AppShell.tsx` | Collapsible navy sidebar + white top bar |
+| Step indicator, import panels | `components/excel/` | Upload → Review → Confirm wizard |
+
+## Navigation
+
+- **Sidebar** (236px expanded / 68px collapsed, preference persisted in
+  `localStorage` key `ecr-sidebar-collapsed`): deep navy with sections
+  Overview · Projects · Reports · Monitoring · Administration. Items render
+  only when the session grants a permission; empty groups disappear.
+  Active item: `--nav-active` background, white text.
+- **Top bar** (56px): sidebar toggle, single breadcrumb trail, no account
+  duplication (the account lives in the sidebar footer with initials
+  avatar, name, designation · unit, menu and version line).
+- Section labels: 11.5px semibold `#8BA0B4`, sentence case.
+
+## Status indicators
+
+One component (`StatusBadge`): neutral grey · draft/planned, blue ·
+submitted/in progress, amber · pending/returned/on hold/awaiting review,
+green · verified/approved/completed/active, red · critical/overdue,
+grey-muted · cancelled/inactive/expired. Presentation is a small dot plus
+text on a tinted background — never colour alone, never large saturated
+pills.
+
+## Responsive breakpoints
+
+Mobile-first with desktop as the primary target:
+
+| Width | Behaviour |
+| --- | --- |
+| < 1024px | Sidebar hidden; hamburger opens the drawer; grids collapse to one column; tables scroll horizontally inside their shell |
+| ≥ 1024px | Persistent sidebar (collapsible), multi-column layouts |
+| ≥ 1280px | Full dashboard arrangements (2/3 + 1/3 splits) |
+
+Verified without page-level horizontal overflow at 390×844, 1280×800,
+1366×768 and 1440×900. The daily entry sheet scrolls horizontally inside
+the table only, with a frozen activity column.
+
+## Accessibility
+
+- WCAG 2.2 AA as a target (contrast checked for all token pairs; text
+  ≥ 12px, body 14px).
+- Visible `:focus-visible` ring (`2px var(--ring)`) on every interactive
+  element; inputs use a 2px `primary/25` ring.
+- Semantic HTML: real tables with `scope="col"`, labelled inputs,
+  `aria-current` on active nav, `aria-expanded` on collapsibles,
+  `role="alert"`/`role="status"` for errors and confirmations.
+- Status never relies on colour alone (dot + text label).
+- `prefers-reduced-motion` disables transitions/animations globally.
+- Keyboard: tab order follows visual order; dialogs trap focus via
+  Base UI; the spreadsheet grid is tab-navigable.
+
+## Interaction
+
+Transitions 120–180ms on hover/focus/tabs/sidebar only. No page entrance
+animations, no animated counters, no decorative motion.

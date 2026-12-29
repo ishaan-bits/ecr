@@ -3,17 +3,18 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import type { Option, ProjectActivity } from "@/lib/api/types";
 import { useDivisions, useOptions } from "@/lib/hooks";
 import { formatDate, formatNumber } from "@/lib/format";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
-import { Toolbar, SelectControl, EmptyState, LoadingRows } from "@/components/shared/Controls";
+import { Toolbar, SelectControl, EmptyState, LoadingRows, SearchInput } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ProgressBar } from "@/components/shared/MetricStrip";
+import { Button } from "@/components/ui/button";
 
 export default function ActivitiesPage() {
   const [search, setSearch] = React.useState("");
@@ -66,34 +67,22 @@ export default function ActivitiesPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Project Activities" }]} />
-        }
-        title="Project Activities"
+        title="Project activities"
         subtitle="Zone-wide list of measurable work items with scope, opening balance and completion"
         actions={
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-          >
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
             Refresh
-          </button>
+          </Button>
         }
       />
 
       <Toolbar>
-        <div className="relative min-w-56 flex-1 max-w-xs">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#8a97a4]" />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search activity code or name…"
-            aria-label="Search activities"
-            className="h-8 w-full rounded-[3px] border border-input bg-white pl-8 pr-2.5 text-[13px] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/40"
-          />
-        </div>
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search activity code or name…"
+          className="min-w-56 max-w-xs flex-1"
+        />
         <SelectControl
           value={division}
           onChange={setDivision}
@@ -122,20 +111,20 @@ export default function ActivitiesPage() {
           aria-label="Filter by active flag"
         />
         {hasFilters ? (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => {
               setSearch("");
               setDivision("");
               setStatus("");
               setActive("");
             }}
-            className="mb-0.5 h-8 rounded-[3px] px-2.5 text-[12.5px] text-muted-foreground hover:text-foreground hover:underline"
           >
             Clear
-          </button>
+          </Button>
         ) : null}
-        <span className="mb-1.5 ml-auto text-[11.5px] text-muted-foreground">
+        <span className="ml-auto text-[12px] text-muted-foreground">
           {isLoading ? "Loading…" : `${rows.length} activit${rows.length === 1 ? "y" : "ies"}${isFetching ? " · updating" : ""}`}
         </span>
       </Toolbar>
@@ -155,13 +144,9 @@ export default function ActivitiesPage() {
                     title="Could not load activities"
                     description={(error as ApiError | Error)?.message}
                     action={
-                      <button
-                        type="button"
-                        onClick={() => void refetch()}
-                        className="h-8 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-                      >
+                      <Button variant="outline" size="sm" onClick={() => void refetch()}>
                         Try again
-                      </button>
+                      </Button>
                     }
                   />
                 </td>
@@ -177,7 +162,10 @@ export default function ActivitiesPage() {
               </tr>
             ) : (
               rows.map((activity) => (
-                <tr key={activity.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                <tr
+                  key={activity.id}
+                  className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]"
+                >
                   <td className="px-3 py-2.5 pl-4">
                     <div className="font-medium">{activity.activity_name}</div>
                     <div className="text-[11.5px] text-muted-foreground">{activity.activity_code}</div>

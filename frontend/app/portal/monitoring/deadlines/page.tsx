@@ -3,17 +3,17 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Clock } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import type { DeadlinesPayload, Option } from "@/lib/api/types";
 import { useDivisions, useOptions } from "@/lib/hooks";
 import { formatDate } from "@/lib/format";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { MetricStrip, ProgressBar } from "@/components/shared/MetricStrip";
 import { Toolbar, SelectControl, EmptyState } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
 import { StatusBadge, DelayBadge } from "@/components/shared/StatusBadge";
+import { Button } from "@/components/ui/button";
 
 export default function DeadlinesPage() {
   const [division, setDivision] = React.useState("");
@@ -46,19 +46,12 @@ export default function DeadlinesPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Deadlines and Delays" }]} />
-        }
-        title="Deadlines and Delays"
+        title="Deadlines and delays"
         subtitle="Projects and activities past their target dates, plus targets approaching"
         actions={
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-          >
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
             Refresh
-          </button>
+          </Button>
         }
       />
 
@@ -90,7 +83,7 @@ export default function DeadlinesPage() {
           className="w-52"
           aria-label="Filter by delay status"
         />
-        <span className="mb-1.5 ml-auto text-[11.5px] text-muted-foreground">
+        <span className="ml-auto text-[12px] text-muted-foreground">
           {isLoading ? "Loading…" : isFetching ? "Updating…" : `Generated ${data ? formatDate(data.generated_at.slice(0, 10)) : ""}`}
         </span>
       </Toolbar>
@@ -106,13 +99,9 @@ export default function DeadlinesPage() {
             title="Could not load deadlines"
             description={(error as ApiError | Error)?.message}
             action={
-              <button
-                type="button"
-                onClick={() => void refetch()}
-                className="h-8 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-              >
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>
                 Try again
-              </button>
+              </Button>
             }
           />
         </Panel>
@@ -153,8 +142,8 @@ export default function DeadlinesPage() {
               title="Overdue projects"
               description="Target date passed and project not completed"
               actions={
-                <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#b42318]">
-                  <AlertTriangle className="size-3.5" /> {data.overdue_projects.length}
+                <span className="text-[12.5px] font-medium num text-[#b42318]">
+                  {data.overdue_projects.length}
                 </span>
               }
               flush
@@ -169,7 +158,7 @@ export default function DeadlinesPage() {
                     </tr>
                   ) : (
                     data.overdue_projects.map((row) => (
-                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2.5 pl-4">
                           <Link href={`/portal/projects/${row.id}`} className="font-medium text-primary hover:underline">
                             {row.project_code}
@@ -198,8 +187,8 @@ export default function DeadlinesPage() {
               title="Upcoming targets"
               description="Next 20 projects by target date"
               actions={
-                <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#245b89]">
-                  <Clock className="size-3.5" /> {data.upcoming_projects.length}
+                <span className="text-[12.5px] font-medium num text-[#245f93]">
+                  {data.upcoming_projects.length}
                 </span>
               }
               flush
@@ -214,7 +203,7 @@ export default function DeadlinesPage() {
                     </tr>
                   ) : (
                     data.upcoming_projects.map((row) => (
-                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2.5 pl-4">
                           <Link href={`/portal/projects/${row.id}`} className="font-medium text-primary hover:underline">
                             {row.project_code}
@@ -252,7 +241,7 @@ export default function DeadlinesPage() {
                     </tr>
                   ) : (
                     data.missing_target_date.map((row) => (
-                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2.5 pl-4">
                           <Link href={`/portal/projects/${row.id}`} className="font-medium text-primary hover:underline">
                             {row.project_code}
@@ -281,7 +270,7 @@ export default function DeadlinesPage() {
                     </tr>
                   ) : (
                     data.overdue_activities.map((row) => (
-                      <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
+                      <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2.5 pl-4">
                           <div className="font-medium">{row.activity_name}</div>
                           <div className="text-[11.5px] text-muted-foreground">{row.activity_code}</div>

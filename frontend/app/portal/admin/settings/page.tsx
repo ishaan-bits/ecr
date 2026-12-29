@@ -4,10 +4,12 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api/client";
 import type { Option, SettingsOptions } from "@/lib/api/types";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { EmptyState } from "@/components/shared/Controls";
+import { MetricStrip } from "@/components/shared/MetricStrip";
 import { DataTable, TableShell, TextCell } from "@/components/shared/Table";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
 interface HealthPayload {
@@ -20,14 +22,14 @@ interface HealthPayload {
 function OptionChips({ title, options }: { title: string; options: Option[] }) {
   return (
     <div className="border-b border-border px-4 py-3 last:border-0">
-      <div className="text-[11.5px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+      <div className="text-[12.5px] font-medium text-[#526174]">
         {title}
       </div>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {options.map((option) => (
           <span
             key={option.value}
-            className="inline-flex items-center gap-1.5 rounded-[3px] border border-border bg-[#f7f9fb] px-2 py-0.5 text-[12px]"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2 py-0.5 text-[12px]"
           >
             <span className="font-medium">{option.label}</span>
             <span className="font-mono text-[11px] text-muted-foreground">{option.value}</span>
@@ -67,13 +69,9 @@ export default function AdminSettingsPage() {
           title="Could not load settings"
           description={(error as ApiError | Error)?.message}
           action={
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              className="h-8 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-            >
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
               Try again
-            </button>
+            </Button>
           }
         />
       </Panel>
@@ -83,37 +81,32 @@ export default function AdminSettingsPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Settings" }]} />
-        }
         title="Settings"
         subtitle="Demonstration configuration: controlled vocabularies, units of measure and system status"
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">API status</div>
-          <div className="mt-1 flex items-center gap-2 text-[21px] font-semibold">
-            <span className={`size-2.5 rounded-full ${health?.status === "ok" ? "bg-[#237a57]" : "bg-[#a66a15]"}`} />
-            {health?.status === "ok" ? "Healthy" : "Unknown"}
-          </div>
-          <div className="mt-0.5 text-[11.5px] text-muted-foreground">
-            database: {health?.database ?? "—"} · {health?.service ?? ""}
-          </div>
-        </div>
-        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">Authentication</div>
-          <div className="mt-1 text-[21px] font-semibold">Required</div>
-          <div className="mt-0.5 text-[11.5px] text-muted-foreground">Employee sessions</div>
-        </div>
-        <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">Demo mode</div>
-          <div className="mt-1 text-[21px] font-semibold">{options.demo_mode ? "On" : "Off"}</div>
-          <div className="mt-0.5 text-[11.5px] text-muted-foreground">
-            Demonstration metadata only
-          </div>
-        </div>
-      </div>
+      <MetricStrip
+        className="mb-4 xl:grid-cols-3"
+        items={[
+          {
+            label: "API status",
+            value: health?.status === "ok" ? "Healthy" : "Unknown",
+            hint: `Database: ${health?.database ?? "—"}${health?.service ? ` · ${health.service}` : ""}`,
+            tone: health?.status === "ok" ? "success" : "warning",
+          },
+          {
+            label: "Authentication",
+            value: "Required",
+            hint: "Employee sessions",
+          },
+          {
+            label: "Demo mode",
+            value: options.demo_mode ? "On" : "Off",
+            hint: "Demonstration metadata only",
+            tone: options.demo_mode ? "info" : "default",
+          },
+        ]}
+      />
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel title="Controlled vocabularies" description="Values used by filters, forms and status badges" flush>
@@ -170,7 +163,7 @@ export default function AdminSettingsPage() {
           </Panel>
 
           <Panel title="Role capabilities">
-            <Link className="text-sm text-primary hover:underline" href="/portal/admin/roles">View roles and permissions →</Link>
+            <Link className="text-[13px] font-medium text-primary hover:underline" href="/portal/admin/roles">View roles and permissions →</Link>
           </Panel>
         </div>
       </div>

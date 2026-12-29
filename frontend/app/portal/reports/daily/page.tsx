@@ -5,16 +5,17 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ClipboardList, FileSpreadsheet } from "lucide-react";
+import { ClipboardList, FileSpreadsheet, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api/client";
 import type { DailyReportListItem, Option } from "@/lib/api/types";
 import { useDivisions, useOptions } from "@/lib/hooks";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
-import { Toolbar, SelectControl, SearchInput, EmptyState, LoadingRows } from "@/components/shared/Controls";
+import { Toolbar, Field, SelectControl, TextInput, SearchInput, EmptyState, LoadingRows } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Button } from "@/components/ui/button";
 
 export default function DailyReportsPage() {
   return <React.Suspense><ReportList /></React.Suspense>;
@@ -64,37 +65,30 @@ function ReportList() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Daily Progress Reports" }]} />
-        }
-        title="Daily Progress Reports"
+        title="Daily reports"
         subtitle="One report per project per reporting date, with activity-level quantity entries"
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-            >
+            <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
+              <RefreshCw className={isFetching ? "animate-spin" : ""} />
               Refresh
-            </button>
-            {can("dpr.create") && <button
-              type="button"
-              onClick={() => router.push("/portal/reports/daily/entry")}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground hover:bg-primary/90"
-            >
-              <ClipboardList className="size-4" />
-              Record Daily Progress
-            </button>}
+            </Button>
+            {can("dpr.create") && (
+              <Button type="button" size="sm" onClick={() => router.push("/portal/reports/daily/entry")}>
+                <ClipboardList className="size-4" />
+                Record daily progress
+              </Button>
+            )}
             {can("excel_import.upload") && (
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => router.push("/portal/reports/excel")}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
               >
                 <FileSpreadsheet className="size-4" />
                 Upload Excel
-              </button>
+              </Button>
             )}
           </>
         }
@@ -118,26 +112,23 @@ function ReportList() {
           className="w-40"
           aria-label="Filter by status"
         />
-        <label className="mb-1.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-          From
-          <input
+        <Field label="From" htmlFor="dr-from" className="w-44">
+          <TextInput
+            id="dr-from"
             type="date"
             value={dateFrom}
             onChange={(event) => setDateFrom(event.target.value)}
-            className="h-8 rounded-[3px] border border-input bg-white px-2 text-[12.5px] focus:border-primary focus:outline-none"
-            aria-label="From date"
           />
-        </label>
-        <label className="mb-1.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-          To
-          <input
+        </Field>
+        <Field label="To" htmlFor="dr-to" className="w-44">
+          <TextInput
+            id="dr-to"
             type="date"
             value={dateTo}
+            min={dateFrom || undefined}
             onChange={(event) => setDateTo(event.target.value)}
-            className="h-8 rounded-[3px] border border-input bg-white px-2 text-[12.5px] focus:border-primary focus:outline-none"
-            aria-label="To date"
           />
-        </label>
+        </Field>
         {hasFilters ? (
           <button
             type="button"
@@ -148,12 +139,12 @@ function ReportList() {
               setDateFrom("");
               setDateTo("");
             }}
-            className="mb-0.5 h-8 rounded-[3px] px-2.5 text-[12.5px] text-muted-foreground hover:text-foreground hover:underline"
+            className="h-8 rounded-md px-2.5 text-[12.5px] text-muted-foreground hover:text-foreground hover:underline"
           >
             Clear
           </button>
         ) : null}
-        <span className="mb-1.5 ml-auto text-[11.5px] text-muted-foreground">
+        <span className="ml-auto text-[11.5px] text-muted-foreground">
           {isLoading
             ? "Loading…"
             : `${data?.count ?? rows.length} report${(data?.count ?? rows.length) === 1 ? "" : "s"}${isFetching ? " · updating" : ""}`}
@@ -161,34 +152,30 @@ function ReportList() {
       </Toolbar>
 
       <Panel flush>
-        <TableShell>
+        <TableShell className="border-0 rounded-none">
           <DataTable
-            headers={["Reporting date", "Project", "Division", "Status", "Entries", "Submitted by", "Last updated", ""]}
-            minWidth={980}
+            headers={["Reporting date", "Project", "Division", "Status", "Entries", "Submitted by", "Last updated"]}
+            minWidth={940}
           >
             {isLoading ? (
-              <LoadingRows columns={8} rows={8} />
+              <LoadingRows columns={7} rows={8} />
             ) : isError ? (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={7}>
                   <EmptyState
                     title="Could not load daily reports"
                     description={(error as Error)?.message}
                     action={
-                      <button
-                        type="button"
-                        onClick={() => void refetch()}
-                        className="h-8 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-                      >
+                      <Button type="button" onClick={() => void refetch()}>
                         Try again
-                      </button>
+                      </Button>
                     }
                   />
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={7}>
                   <EmptyState
                     title={hasFilters ? "No reports match these filters" : "No daily reports yet"}
                     description={
@@ -197,49 +184,53 @@ function ReportList() {
                         : "Open the entry sheet to record the first daily progress report."
                     }
                     action={can("dpr.create") &&
-                      <button
-                        type="button"
-                        onClick={() => router.push("/portal/reports/daily/entry")}
-                        className="h-8 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-                      >
-                        Record Daily Progress
-                      </button>
+                      <Button type="button" onClick={() => router.push("/portal/reports/daily/entry")}>
+                        Record daily progress
+                      </Button>
                     }
                   />
                 </td>
               </tr>
             ) : (
-              rows.map((report) => (
-                <tr key={report.id} className="border-b border-[#eef1f4] last:border-0 hover:bg-[#f7f9fb]">
-                  <TextCell className="num">{formatDate(report.reporting_date)}</TextCell>
-                  <td className="px-3 py-2.5">
-                    <Link
-                      href={`/portal/projects/${report.project}`}
-                      className="font-medium text-primary underline-offset-2 hover:underline"
-                    >
-                      {report.project_code}
-                    </Link>
-                    <div className="max-w-64 truncate text-[12px] text-muted-foreground">
-                      {report.project_name}
-                    </div>
-                  </td>
-                  <TextCell className="text-muted-foreground">{report.division_code}</TextCell>
-                  <TextCell>
-                    <StatusBadge status={report.status} label={report.status_label} />
-                  </TextCell>
-                  <NumericCell>{report.entry_count}</NumericCell>
-                  <TextCell className="text-muted-foreground">{report.submitted_by ?? "—"}</TextCell>
-                  <TextCell className="num text-muted-foreground">{formatDateTime(report.updated_at)}</TextCell>
-                  <td className="px-3 py-2.5 pr-4 text-right">
-                    <Link
-                      href={`/portal/reports/daily/entry?project=${report.project}&date=${report.reporting_date}`}
-                      className="inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline"
-                    >
-                      Open <ArrowRight className="size-3.5" />
-                    </Link>
-                  </td>
-                </tr>
-              ))
+              rows.map((report) => {
+                const detailHref = `/portal/reports/daily/entry?project=${report.project}&date=${report.reporting_date}`;
+                return (
+                  <tr
+                    key={report.id}
+                    onClick={() => router.push(detailHref)}
+                    className="cursor-pointer border-b border-[#eef1f4] last:border-0 hover:bg-[#f8fafc]"
+                  >
+                    <TextCell className="num font-medium">
+                      <Link
+                        href={detailHref}
+                        onClick={(event) => event.stopPropagation()}
+                        className="text-foreground underline-offset-2 hover:text-primary hover:underline"
+                      >
+                        {formatDate(report.reporting_date)}
+                      </Link>
+                    </TextCell>
+                    <td className="px-3 py-2.5">
+                      <Link
+                        href={`/portal/projects/${report.project}`}
+                        onClick={(event) => event.stopPropagation()}
+                        className="font-medium text-primary underline-offset-2 hover:underline"
+                      >
+                        {report.project_name}
+                      </Link>
+                      <div className="max-w-64 truncate text-[12px] text-muted-foreground">
+                        {report.project_code}
+                      </div>
+                    </td>
+                    <TextCell className="text-muted-foreground">{report.division_code}</TextCell>
+                    <TextCell>
+                      <StatusBadge status={report.status} label={report.status_label} />
+                    </TextCell>
+                    <NumericCell>{report.entry_count}</NumericCell>
+                    <TextCell className="text-muted-foreground">{report.submitted_by ?? "—"}</TextCell>
+                    <TextCell className="num text-muted-foreground">{formatDateTime(report.updated_at)}</TextCell>
+                  </tr>
+                );
+              })
             )}
           </DataTable>
         </TableShell>

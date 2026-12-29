@@ -4,22 +4,23 @@ import { useAuth } from "@/lib/auth";
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Network, ArrowRight } from "lucide-react";
+import { ChevronDown, ChevronRight, ArrowRight } from "lucide-react";
 import { cn } from "cn";
 import { api } from "@/lib/api/client";
 import type { HierarchyNode } from "@/lib/api/types";
-import { PageHeader, Breadcrumbs } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { EmptyState } from "@/components/shared/Controls";
+import { Button } from "@/components/ui/button";
 
 const UNIT_TONE: Record<string, string> = {
-  zone: "bg-[#142638] text-white",
-  headquarters: "bg-[#245b89] text-white",
-  division: "bg-[#237a57] text-white",
-  construction: "bg-[#a66a15] text-white",
-  project_unit: "bg-[#5b6b7a] text-white",
-  section: "bg-[#8a97a4] text-white",
-  site: "bg-[#aab4be] text-white",
+  zone: "border-[#cfdff0] bg-[#eff6fc] text-[#245f93]",
+  headquarters: "border-[#cfdff0] bg-[#eff6fc] text-[#245f93]",
+  division: "border-[#c9e7d5] bg-[#edf8f1] text-[#18794e]",
+  construction: "border-[#f0e0b8] bg-[#fff7e6] text-[#996515]",
+  project_unit: "border-[#e1e6ec] bg-[#f1f4f7] text-[#526174]",
+  section: "border-[#e1e6ec] bg-[#f1f4f7] text-[#526174]",
+  site: "border-[#e1e6ec] bg-transparent text-[#68778a]",
 };
 
 function EmployeeLine({
@@ -28,11 +29,11 @@ function EmployeeLine({
   employee: HierarchyNode["employees"][number];
 }) {
   return (
-    <li className="rounded-[3px] border border-border bg-[#fbfcfd] px-2.5 py-1.5">
+    <li className="rounded-md border border-border bg-secondary px-2.5 py-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[12.5px] font-medium text-foreground">{employee.display_name}</span>
         {employee.designation_abbreviation ? (
-          <span className="rounded-[3px] border border-border bg-white px-1.5 py-px text-[11px] text-muted-foreground">
+          <span className="rounded-md border border-border bg-white px-1.5 py-px text-[11px] text-muted-foreground">
             {employee.designation_abbreviation}
           </span>
         ) : null}
@@ -43,12 +44,12 @@ function EmployeeLine({
       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
         {employee.admin_manager_name ? (
           <span>
-            Administrative reporting: <span className="text-[#3d4b59]">{employee.admin_manager_name}</span>
+            Administrative reporting: <span className="text-foreground">{employee.admin_manager_name}</span>
           </span>
         ) : null}
         {employee.functional_manager_name ? (
           <span>
-            Functional / technical reporting: <span className="text-[#3d4b59]">{employee.functional_manager_name}</span>
+            Functional / technical reporting: <span className="text-foreground">{employee.functional_manager_name}</span>
           </span>
         ) : null}
       </div>
@@ -73,19 +74,14 @@ function TreeNode({
 
   return (
     <li className="relative">
-      <div
-        className={cn(
-          "flex items-start gap-2 rounded-[4px] border bg-card px-3 py-2.5",
-          depth === 0 ? "border-[#c7d7e6]" : "border-border",
-        )}
-      >
+      <div className="flex items-start gap-2 rounded-md border border-border bg-card px-3 py-2.5 transition-colors duration-150 hover:bg-[#f8fafc]">
         {hasChildren ? (
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
             aria-label={open ? `Collapse ${node.name}` : `Expand ${node.name}`}
-            className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-[3px] border border-border bg-white text-muted-foreground hover:bg-muted"
+            className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-white text-muted-foreground transition-colors duration-150 hover:bg-muted"
           >
             {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
           </button>
@@ -95,8 +91,8 @@ function TreeNode({
 
         <span
           className={cn(
-            "mt-0.5 flex shrink-0 items-center rounded-[3px] px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.04em]",
-            UNIT_TONE[node.unit_type] ?? "bg-[#eef1f4] text-[#3d4b59]",
+            "mt-0.5 flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium",
+            UNIT_TONE[node.unit_type] ?? "border-[#e1e6ec] bg-[#f1f4f7] text-[#526174]",
           )}
         >
           {node.code}
@@ -119,7 +115,7 @@ function TreeNode({
                 href="/portal/dashboard"
                 className="inline-flex items-center gap-1 text-[11.5px] font-medium text-primary hover:underline"
               >
-                View headquarters overview <ArrowRight className="size-3" />
+                View headquarters dashboard <ArrowRight className="size-3" />
               </Link>
             ) : null}
           </div>
@@ -138,7 +134,7 @@ function TreeNode({
       </div>
 
       {hasChildren && open ? (
-        <ul className="ml-4 mt-2 space-y-2 border-l border-dashed border-[#c7d7e6] pl-4 sm:ml-6">
+        <ul className="ml-4 mt-2 space-y-2 border-l border-border pl-4 sm:ml-6">
           {node.children.map((child) => (
             <TreeNode key={child.id} node={child} depth={depth + 1} defaultOpen={depth < 1} />
           ))}
@@ -159,26 +155,17 @@ export default function OrganisationPage() {
   return (
     <div>
       <PageHeader
-        breadcrumbs={
-          <Breadcrumbs
-            items={[{ label: "Management Portal", href: "/portal/dashboard" }, { label: "Organisational Structure" }]}
-          />
-        }
-        title="Organisational Structure"
+        title="Organisational structure"
         subtitle="Generated from configured organisational units, designations and reporting relationships"
         actions={
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-white px-3 text-[12.5px] font-medium hover:bg-muted"
-          >
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
             Refresh
-          </button>
+          </Button>
         }
       />
 
-      <div className="mb-4 rounded-[4px] border border-[#c7d7e6] bg-[#f2f7fb] px-4 py-2.5 text-[12.5px] leading-5 text-[#1c4f7a]">
-        <strong className="font-semibold">Provisional representation.</strong> The hierarchy below
+      <div className="mb-4 rounded-md border border-[#cfdff0] bg-[#eff6fc] px-4 py-3 text-[12.5px] leading-5 text-[#526174]">
+        <strong className="font-semibold text-foreground">Provisional representation.</strong> The hierarchy below
         is a functional demonstration of the broad administrative structure. It is not an
         officially verified officer-by-officer organisation chart: exact sanctioned posts, work
         allocations and reporting relationships at ECR are yet to be confirmed internally.
@@ -188,12 +175,6 @@ export default function OrganisationPage() {
       <Panel
         title="Zonal hierarchy"
         description="Expand or collapse branches; officers are shown with their designations"
-        actions={
-          <span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-            <Network className="size-3.5" />
-            Structured data, not static boxes
-          </span>
-        }
       >
         {isLoading ? (
           <div className="space-y-3">
@@ -206,13 +187,9 @@ export default function OrganisationPage() {
             title="Could not load the hierarchy"
             description={(error as Error)?.message}
             action={
-              <button
-                type="button"
-                onClick={() => void refetch()}
-                className="h-8 rounded-[3px] bg-primary px-3 text-[12.5px] font-medium text-primary-foreground"
-              >
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>
                 Try again
-              </button>
+              </Button>
             }
           />
         ) : !data || data.roots.length === 0 ? (
@@ -230,11 +207,11 @@ export default function OrganisationPage() {
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Panel title="Unit types">
           <ul className="space-y-1.5 text-[12.5px] text-muted-foreground">
-            <li><span className="mr-2 inline-block size-2 rounded-[2px] bg-[#142638]" />Zone — the zonal organisation</li>
-            <li><span className="mr-2 inline-block size-2 rounded-[2px] bg-[#245b89]" />Headquarters — zonal S&amp;T HQ at Hajipur</li>
-            <li><span className="mr-2 inline-block size-2 rounded-[2px] bg-[#237a57]" />Division — one of the five divisions</li>
-            <li><span className="mr-2 inline-block size-2 rounded-[2px] bg-[#a66a15]" />Construction organisation</li>
-            <li><span className="mr-2 inline-block size-2 rounded-[2px] bg-[#5b6b7a]" />Project unit / Section / Site</li>
+            <li><span className="mr-2 inline-block size-2 rounded-sm border border-[#cfdff0] bg-[#eff6fc]" />Zone — the zonal organisation</li>
+            <li><span className="mr-2 inline-block size-2 rounded-sm border border-[#cfdff0] bg-[#eff6fc]" />Headquarters — zonal S&amp;T HQ at Hajipur</li>
+            <li><span className="mr-2 inline-block size-2 rounded-sm border border-[#c9e7d5] bg-[#edf8f1]" />Division — one of the five divisions</li>
+            <li><span className="mr-2 inline-block size-2 rounded-sm border border-[#f0e0b8] bg-[#fff7e6]" />Construction organisation</li>
+            <li><span className="mr-2 inline-block size-2 rounded-sm border border-[#e1e6ec] bg-[#f1f4f7]" />Project unit / Section / Site</li>
           </ul>
         </Panel>
         <Panel title="Application roles">

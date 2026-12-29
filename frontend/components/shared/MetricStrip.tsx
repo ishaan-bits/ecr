@@ -6,19 +6,20 @@ export interface MetricItem {
   value: React.ReactNode;
   hint?: React.ReactNode;
   tone?: "default" | "success" | "warning" | "critical" | "info";
+  onClick?: () => void;
 }
 
 const toneClasses: Record<NonNullable<MetricItem["tone"]>, string> = {
   default: "text-foreground",
-  success: "text-[#237a57]",
-  warning: "text-[#a66a15]",
+  success: "text-[#18794e]",
+  warning: "text-[#996515]",
   critical: "text-[#b42318]",
-  info: "text-[#245b89]",
+  info: "text-[#245f93]",
 };
 
 /**
- * Compact horizontal metric strip. Used instead of oversized dashboard cards
- * so that numbers read like an operational summary rather than marketing tiles.
+ * Unified horizontal summary strip with subtle separators — used instead of
+ * floating KPI cards so numbers read like an operational summary.
  */
 export function MetricStrip({
   items,
@@ -30,28 +31,49 @@ export function MetricStrip({
   return (
     <div
       className={cn(
-        "grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-[4px] border border-border bg-card sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7",
+        "grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6",
         className,
       )}
     >
-      {items.map((item) => (
-        <div key={item.label} className="px-4 py-3">
-          <div className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-            {item.label}
+      {items.map((item) => {
+        const body = (
+          <>
+            <div className="text-[12px] font-medium leading-4 text-muted-foreground">
+              {item.label}
+            </div>
+            <div
+              className={cn(
+                "mt-1.5 text-[26px] font-semibold leading-8 num tracking-[-0.01em]",
+                toneClasses[item.tone ?? "default"],
+              )}
+            >
+              {item.value}
+            </div>
+            {item.hint ? (
+              <div className="mt-0.5 text-[12px] leading-4 text-muted-foreground">
+                {item.hint}
+              </div>
+            ) : null}
+          </>
+        );
+        if (item.onClick) {
+          return (
+            <button
+              key={item.label}
+              type="button"
+              onClick={item.onClick}
+              className="px-4 py-3.5 text-left transition-colors hover:bg-[#f8fafc]"
+            >
+              {body}
+            </button>
+          );
+        }
+        return (
+          <div key={item.label} className="px-4 py-3.5">
+            {body}
           </div>
-          <div
-            className={cn(
-              "mt-1 text-[21px] font-semibold leading-6 num",
-              toneClasses[item.tone ?? "default"],
-            )}
-          >
-            {item.value}
-          </div>
-          {item.hint ? (
-            <div className="mt-0.5 text-[11.5px] text-muted-foreground">{item.hint}</div>
-          ) : null}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -73,16 +95,16 @@ export function ProgressBar({
     (value === null ? "default" : value >= 90 ? "success" : value < 40 ? "warning" : "default");
   const barColor =
     barTone === "success"
-      ? "bg-[#237a57]"
+      ? "bg-[#18794e]"
       : barTone === "warning"
-        ? "bg-[#a66a15]"
+        ? "bg-[#996515]"
         : barTone === "critical"
           ? "bg-[#b42318]"
-          : "bg-[#245b89]";
+          : "bg-[#245f93]";
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <div
-        className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e6eaee]"
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e7ecf1]"
         role="progressbar"
         aria-valuenow={safe}
         aria-valuemin={0}
@@ -94,7 +116,7 @@ export function ProgressBar({
         />
       </div>
       {showLabel ? (
-        <span className="w-12 shrink-0 text-right text-[12px] num text-muted-foreground">
+        <span className="w-12 shrink-0 text-right text-[12.5px] num text-muted-foreground">
           {value === null ? "—" : `${value.toFixed(1)}%`}
         </span>
       ) : null}
