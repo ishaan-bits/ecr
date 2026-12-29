@@ -45,7 +45,7 @@ Charts use `--chart-1…5` (`#245F93`, `#527EA3`, `#18794E`, `#996515`,
 | --- | --- | --- |
 | Page title (`PageHeader h1`) | 24px / 32px | 600 |
 | Section heading (`h2`) | 16px / 24px | 600 |
-| Panel heading | 13.5px / 20px | 600 |
+| Panel heading | 15px / 24px | 600 |
 | Subsection (`h3`) | 14px / 20px | 600 |
 | Body | 14px / 21px | 400 |
 | Table data | 13.5px | 400 |
@@ -60,11 +60,11 @@ percentages, quantities and every numeric table cell.
 ## Spacing, size and radius
 
 - Spacing scale: 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 px.
-- Page padding (main): 20px mobile → 28px desktop; section gap 16–24px.
+- Page padding (main): 24px mobile → 40px desktop; section gap 20–24px; panel body padding 20px.
 - Inputs and standard buttons: **40px** (`h-10`); compact toolbar buttons
   and secondary buttons: **32px** (`h-8`); table rows ≈44px (compact 36–40px).
 - Radius: **4px** chips/bars, **6px** buttons/inputs/badges
-  (`rounded-md`), **8px** panels/tables (`rounded-lg`), 12px max.
+  (`rounded-md`), **12px** panels (`rounded-xl`), 8px table shells.
 - Borders over shadows. Shadows reserved for dropdowns, dialogs and the
   sticky action bar (`0 1px 3px rgba(23,33,43,.08)`).
 
@@ -73,8 +73,8 @@ percentages, quantities and every numeric table cell.
 | Component | File | Notes |
 | --- | --- | --- |
 | `PageHeader`, `Breadcrumbs` | `shared/PageHeader.tsx` | 24px title + subtitle + actions; breadcrumbs only where the top bar has no trail |
-| `Panel` | `shared/Panel.tsx` | White surface, compact header, `flush` variant for tables |
-| `Toolbar`, `Field`, `SelectControl`, `TextInput`, `SearchInput`, `EmptyState`, `LoadingRows` | `shared/Controls.tsx` | 40px controls, visible 12.5px labels, sentence case |
+| `Panel` | `shared/Panel.tsx` | Quiet white surface — no header rule, generous padding, `flush` variant for tables |
+| `Toolbar`, `Field`, `SelectControl`, `TextInput`, `SearchInput`, `EmptyState`, `LoadingRows` | `shared/Controls.tsx` | Borderless toolbar (filters sit on the page), 40px controls, visible 13px labels |
 | `DataTable`, `TableShell`, `NumericCell`, `TextCell` | `shared/Table.tsx` | Sentence-case headers, sticky header, tabular numerals, optional `compact` |
 | `MetricStrip`, `ProgressBar` | `shared/MetricStrip.tsx` | Unified metric strip with separators (never KPI card grids); 1.5px progress bars |
 | `StatusBadge`, `DelayBadge`, `statusTone` | `shared/StatusBadge.tsx` | Dot + label chip; single source of status colour |
@@ -99,9 +99,9 @@ percentages, quantities and every numeric table cell.
 One component (`StatusBadge`): neutral grey · draft/planned, blue ·
 submitted/in progress, amber · pending/returned/on hold/awaiting review,
 green · verified/approved/completed/active, red · critical/overdue,
-grey-muted · cancelled/inactive/expired. Presentation is a small dot plus
-text on a tinted background — never colour alone, never large saturated
-pills.
+grey-muted · cancelled/inactive/expired. Presentation is a **small dot plus
+plain text** — no chip backgrounds, never colour alone. Tables stay calm
+because status reads as typography, not badges.
 
 ## Responsive breakpoints
 
@@ -114,7 +114,9 @@ Mobile-first with desktop as the primary target:
 | ≥ 1280px | Full dashboard arrangements (2/3 + 1/3 splits) |
 
 Verified without page-level horizontal overflow at 390×844, 1280×800,
-1366×768 and 1440×900. The daily entry sheet scrolls horizontally inside
+1366×768 and 1440×900. A global `.grid > * { min-width: 0 }` rule keeps
+table-heavy grid children from blowing out small screens — wide tables
+scroll inside their own shell. The daily entry sheet scrolls horizontally inside
 the table only, with a frozen activity column.
 
 ## Accessibility

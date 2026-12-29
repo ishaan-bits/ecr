@@ -22,7 +22,7 @@ export function Field({
     <div className={cn("flex flex-col gap-1.5", className)}>
       <label
         htmlFor={htmlFor}
-        className="text-[12.5px] font-medium leading-4 text-[#526174]"
+        className="text-[13px] font-medium leading-5 text-[#526174]"
       >
         {label}
         {required ? (
@@ -32,7 +32,7 @@ export function Field({
         ) : null}
       </label>
       {children}
-      {hint ? <p className="text-[12px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-[12.5px] text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -117,7 +117,8 @@ export function SearchInput({
   );
 }
 
-/** Compact toolbar row used above operational tables. */
+/** Compact toolbar row used above operational tables — borderless so filters
+ * sit quietly on the page instead of inside another box. */
 export function Toolbar({
   children,
   className,
@@ -128,7 +129,7 @@ export function Toolbar({
   return (
     <div
       className={cn(
-        "mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5",
+        "mb-5 flex flex-wrap items-center gap-2.5",
         className,
       )}
     >
@@ -151,13 +152,13 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-1.5 px-6 py-12 text-center",
+        "flex flex-col items-center justify-center gap-2 px-6 py-14 text-center",
         className,
       )}
     >
-      <p className="text-[13.5px] font-medium text-foreground">{title}</p>
+      <p className="text-[14px] font-medium text-foreground">{title}</p>
       {description ? (
-        <p className="max-w-md text-[12.5px] leading-5 text-muted-foreground">
+        <p className="max-w-md text-[13px] leading-5 text-muted-foreground">
           {description}
         </p>
       ) : null}

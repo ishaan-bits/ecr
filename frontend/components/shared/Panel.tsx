@@ -1,7 +1,10 @@
 import * as React from "react";
 import { cn } from "cn";
 
-/** White operational surface with a compact section header. */
+/**
+ * White operational surface. Deliberately quiet: no header rule, generous
+ * padding, so sections read through spacing rather than nested boxes.
+ */
 export function Panel({
   title,
   description,
@@ -20,15 +23,15 @@ export function Panel({
   flush?: boolean;
 }) {
   return (
-    <section className={cn("rounded-lg border border-border bg-card", className)}>
+    <section className={cn("rounded-xl border border-border bg-card", className)}>
       {(title || actions) && (
-        <header className="flex min-h-11 items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+        <header className="flex min-h-12 items-center justify-between gap-3 px-5 pb-1 pt-4">
           <div className="min-w-0">
-            <h2 className="truncate text-[13.5px] font-semibold leading-5 text-foreground">
+            <h2 className="truncate text-[15px] font-semibold leading-6 text-foreground">
               {title}
             </h2>
             {description ? (
-              <p className="mt-0.5 text-[12.5px] leading-4 text-muted-foreground">
+              <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
                 {description}
               </p>
             ) : null}
@@ -38,7 +41,7 @@ export function Panel({
           ) : null}
         </header>
       )}
-      <div className={cn(flush ? "" : "p-4", bodyClassName)}>{children}</div>
+      <div className={cn(flush ? "" : "px-5 pb-5 pt-3", bodyClassName)}>{children}</div>
     </section>
   );
 }

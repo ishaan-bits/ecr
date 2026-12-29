@@ -4,12 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardList, FileSpreadsheet } from "lucide-react";
+import { cn } from "cn";
 import { api } from "@/lib/api/client";
 import type { DailyReportListItem, Project, ProjectActivity, SessionWorkspace } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { MetricStrip, ProgressBar } from "@/components/shared/MetricStrip";
+import { ProgressBar } from "@/components/shared/MetricStrip";
 import { Panel } from "@/components/shared/Panel";
 import { EmptyState, LoadingRows } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
@@ -153,35 +154,6 @@ export default function MyWorkspacePage() {
         }
       />
 
-      <MetricStrip
-        items={[
-          {
-            label: "My drafts to submit",
-            value: String(pending?.to_submit ?? "—"),
-            tone: (pending?.to_submit ?? 0) > 0 ? "warning" : "default",
-            hint: canSubmit ? "Drafts and corrections" : undefined,
-          },
-          {
-            label: canVerify ? "Awaiting my verification" : "Returned to me",
-            value: String(canVerify ? pending?.awaiting_verification ?? "—" : pending?.returned ?? "—"),
-            tone: (canVerify ? pending?.awaiting_verification ?? 0 : pending?.returned ?? 0) > 0 ? "info" : "default",
-            hint: canVerify ? "Submitted reports" : "Recent corrections",
-          },
-          {
-            label: canApprove ? "Awaiting my approval" : "Missing submissions",
-            value: String(canApprove ? pending?.awaiting_approval ?? "—" : pending?.expectation.pending ?? "—"),
-            tone: (canApprove ? pending?.awaiting_approval ?? 0 : pending?.expectation.pending ?? 0) > 0 ? "warning" : "default",
-            hint: canApprove ? "Verified reports" : formatDate(pending?.expectation.date),
-          },
-          {
-            label: "Total pending actions",
-            value: String(pending?.total ?? "—"),
-            tone: (pending?.total ?? 0) > 0 ? "warning" : "success",
-          },
-        ]}
-        className="mb-4"
-      />
-
       {personal && (
         <Panel
           className="mb-4"
@@ -256,8 +228,9 @@ export default function MyWorkspacePage() {
         </Panel>
       )}
 
-      {personal && (
-        <Panel className="mb-4" title="My projects" description="Assigned work with current progress" flush>
+      <div className={cn("mb-5 grid gap-5", personal && "xl:grid-cols-2")}>
+        {personal && (
+          <Panel title="My projects" description="Assigned work with current progress" flush>
           {projects.isLoading ? (
             <div className="p-1">
               <table className="w-full">
@@ -307,54 +280,7 @@ export default function MyWorkspacePage() {
         </Panel>
       )}
 
-      <div className="mb-4 flex flex-wrap gap-4 [&>*]:min-w-[360px] [&>*]:flex-1">
-        <PermissionGate code="dpr.submit">
-          <Panel
-            title="Pending actions"
-            description="Draft and returned reports you can continue editing"
-            flush
-          >
-            <QueueTable
-              rows={draftData?.results}
-              isLoading={draftLoading}
-              emptyTitle="No drafts waiting"
-              emptyDescription="New daily progress sheets you start will appear here until they are submitted."
-            />
-          </Panel>
-        </PermissionGate>
-
-        <PermissionGate code="dpr.verify">
-          <Panel
-            title="Awaiting verification"
-            description="Submitted reports in your jurisdiction"
-            flush
-          >
-            <QueueTable
-              rows={submittedData?.results}
-              isLoading={submittedLoading}
-              emptyTitle="Nothing to verify"
-              emptyDescription="Submitted reports assigned to your jurisdiction will appear here."
-            />
-          </Panel>
-        </PermissionGate>
-
-        <PermissionGate code="dpr.approve">
-          <Panel
-            title="Awaiting approval"
-            description="Verified reports ready for final approval"
-            flush
-          >
-            <QueueTable
-              rows={reviewedData?.results}
-              isLoading={reviewedLoading}
-              emptyTitle="Nothing to approve"
-              emptyDescription="Verified reports awaiting approval will appear here."
-            />
-          </Panel>
-        </PermissionGate>
-      </div>
-
-      <Panel title="Recent submissions" flush className="mb-4">
+      <Panel title="Recent submissions" flush>
         {history.isLoading ? (
           <div className="p-1">
             <table className="w-full">
@@ -406,7 +332,55 @@ export default function MyWorkspacePage() {
             }
           />
         )}
-      </Panel>
+        </Panel>
+      </div>
+
+      <div className="flex flex-wrap gap-5 [&>*]:min-w-[min(100%,360px)] [&>*]:flex-1">
+        <PermissionGate code="dpr.submit">
+          <Panel
+            title="Needs your attention"
+            description="Draft and returned reports you can continue editing"
+            flush
+          >
+            <QueueTable
+              rows={draftData?.results}
+              isLoading={draftLoading}
+              emptyTitle="No drafts waiting"
+              emptyDescription="New daily progress sheets you start will appear here until they are submitted."
+            />
+          </Panel>
+        </PermissionGate>
+
+        <PermissionGate code="dpr.verify">
+          <Panel
+            title="Awaiting verification"
+            description="Submitted reports in your jurisdiction"
+            flush
+          >
+            <QueueTable
+              rows={submittedData?.results}
+              isLoading={submittedLoading}
+              emptyTitle="Nothing to verify"
+              emptyDescription="Submitted reports assigned to your jurisdiction will appear here."
+            />
+          </Panel>
+        </PermissionGate>
+
+        <PermissionGate code="dpr.approve">
+          <Panel
+            title="Awaiting approval"
+            description="Verified reports ready for final approval"
+            flush
+          >
+            <QueueTable
+              rows={reviewedData?.results}
+              isLoading={reviewedLoading}
+              emptyTitle="Nothing to approve"
+              emptyDescription="Verified reports awaiting approval will appear here."
+            />
+          </Panel>
+        </PermissionGate>
+      </div>
     </div>
   );
 }

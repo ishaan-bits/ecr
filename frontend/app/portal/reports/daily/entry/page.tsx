@@ -485,43 +485,29 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
         </div>
       </Panel>
 
-      {/* Live summary strip */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-lg border border-border bg-card px-4 py-3">
-          <div className="text-[12px] font-medium text-muted-foreground">
-            Activities entered
-          </div>
-          <div className="mt-1 text-[24px] font-semibold leading-8 num">
-            {totals.enteredCount}
-            <span className="text-[13px] font-normal text-muted-foreground"> / {totals.total}</span>
-          </div>
-        </div>
-        <div className="rounded-lg border border-border bg-card px-4 py-3">
-          <div className="text-[12px] font-medium text-muted-foreground">
-            Total manpower today
-          </div>
-          <div className="mt-1 text-[24px] font-semibold leading-8 num">
-            {formatNumber(totals.manpower)}
-          </div>
-        </div>
-        <div className="rounded-lg border border-border bg-card px-4 py-3">
-          <div className="text-[12px] font-medium text-muted-foreground">
-            Rows over-completed
-          </div>
-          <div
-            className={`mt-1 text-[24px] font-semibold leading-8 num ${
-              totals.overCount > 0 ? "text-[#b42318]" : ""
-            }`}
-          >
-            {totals.overCount}
-          </div>
-        </div>
-        <div className="rounded-lg border border-border bg-card px-4 py-3">
-          <div className="text-[12px] font-medium text-muted-foreground">Unsaved changes</div>
-          <div className="mt-1 text-[24px] font-semibold leading-8">
-            {dirty ? "Yes" : "No"}
-          </div>
-        </div>
+      {/* Quiet live summary — one line instead of four boxes */}
+      <div className="mb-5 flex flex-wrap items-center gap-x-7 gap-y-1 text-[13px] text-muted-foreground">
+        <span>
+          <span className="font-medium num text-foreground">{totals.enteredCount}</span>
+          {" of "}
+          <span className="num">{totals.total}</span> activities entered
+        </span>
+        <span>
+          <span className="font-medium num text-foreground">{formatNumber(totals.manpower)}</span>{" "}
+          manpower today
+        </span>
+        <span className={totals.overCount > 0 ? "font-medium text-[#b42318]" : ""}>
+          <span className="num">{totals.overCount}</span> over-completed
+        </span>
+        <span>
+          {dirty ? (
+            <span className="font-medium text-[#996515]">Unsaved changes</span>
+          ) : reportId ? (
+            <>Report saved</>
+          ) : (
+            <>Not saved yet</>
+          )}
+        </span>
       </div>
 
       {/* Spreadsheet-style entry grid */}
@@ -653,15 +639,6 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
           ) : (
             <StatusBadge status="draft" label="New report" />
           )}
-          <span>
-            {dirty ? (
-              <span className="font-medium text-[#996515]">Unsaved changes</span>
-            ) : reportId ? (
-              <>Report #{reportId} saved</>
-            ) : (
-              <>Not saved yet</>
-            )}
-          </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link

@@ -1,6 +1,6 @@
 import { cn } from "cn";
 
-/** Consistent operational table primitives. */
+/** Table primitives — quiet by design: hairline separators, no heavy chrome. */
 
 export function TableShell({
   children,
@@ -13,10 +13,7 @@ export function TableShell({
 }) {
   return (
     <div
-      className={cn(
-        "overflow-auto rounded-lg border border-border bg-card",
-        className,
-      )}
+      className={cn("overflow-auto rounded-lg", className)}
       style={maxHeight ? { maxHeight } : undefined}
     >
       {children}
@@ -42,18 +39,18 @@ export function DataTable({
 }) {
   return (
     <table
-      className={cn("w-full border-collapse text-[13.5px]", className)}
+      className={cn("w-full border-collapse text-[14px]", className)}
       style={minWidth ? { minWidth } : undefined}
     >
       <thead className={cn(stickyHeader && "sticky top-0 z-10")}>
-        <tr className="bg-[#f8fafc]">
+        <tr className="border-b border-border">
           {headers.map((header, index) => (
             <th
               key={index}
               scope="col"
               className={cn(
-                "border-b border-border px-3 text-left text-[12.5px] font-semibold text-[#526174] first:pl-4 last:pr-4",
-                compact ? "py-2" : "py-2.5",
+                "px-3 text-left text-[12.5px] font-medium text-muted-foreground first:pl-5 last:pr-5",
+                compact ? "py-2.5" : "py-3",
               )}
             >
               {header}
@@ -79,7 +76,7 @@ export function NumericCell({
     <td
       className={cn(
         "px-3 text-right num",
-        compact ? "py-2" : "py-2.5",
+        compact ? "py-2.5" : "py-3.5",
         className,
       )}
     >
@@ -101,7 +98,7 @@ export function TextCell({
     <td
       className={cn(
         "px-3 align-middle",
-        compact ? "py-2" : "py-2.5",
+        compact ? "py-2.5" : "py-3.5",
         className,
       )}
     >

@@ -173,15 +173,15 @@ function SidebarNav({
       aria-label="Main navigation"
     >
       {sections.map((group) => (
-        <div key={group.section} className="mb-4">
+        <div key={group.section} className="mb-6">
           {!collapsed ? (
-            <div className="px-2.5 pb-1.5 text-[11.5px] font-semibold leading-4 text-[#8ba0b4]">
+            <div className="px-3 pb-2 text-[11.5px] font-medium leading-4 text-[#7d93a8]">
               {group.section}
             </div>
           ) : (
-            <div className="mx-2 mb-1.5 border-t border-[#243b52]" aria-hidden />
+            <div className="mx-3 mb-2 border-t border-[#243b52]" aria-hidden />
           )}
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {group.items.map((item) => {
               const active =
                 pathname === item.href ||
@@ -195,8 +195,8 @@ function SidebarNav({
                     aria-current={active ? "page" : undefined}
                     title={collapsed ? item.label : undefined}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13.5px] leading-5 transition-colors duration-150",
-                      collapsed && "justify-center px-2 py-2",
+                      "flex items-center gap-3 rounded-lg px-3 py-2 text-[14px] leading-5 transition-colors duration-150",
+                      collapsed && "justify-center px-2 py-2.5",
                       active
                         ? "bg-nav-active font-medium text-white"
                         : "text-[#c5d1dd] hover:bg-nav-hover hover:text-white",
@@ -493,7 +493,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="ml-auto flex items-center gap-2" />
         </header>
 
-        <main className="min-w-0 flex-1 px-5 py-5 lg:px-7 lg:py-6">{children}</main>
+        <main className="min-w-0 flex-1 px-6 py-6 lg:px-10 lg:py-8">{children}</main>
       </div>
     </div>
   );

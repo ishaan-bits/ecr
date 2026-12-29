@@ -3,22 +3,22 @@ import { cn } from "cn";
 
 type Tone = "neutral" | "info" | "success" | "warning" | "critical" | "muted";
 
-const toneClasses: Record<Tone, string> = {
-  neutral: "bg-[#f1f4f7] text-[#526174] border-[#e1e6ec]",
-  info: "bg-[#eff6fc] text-[#245f93] border-[#cfdff0]",
-  success: "bg-[#edf8f1] text-[#18794e] border-[#c9e7d5]",
-  warning: "bg-[#fff7e6] text-[#996515] border-[#f0e0b8]",
-  critical: "bg-[#fef1f0] text-[#b42318] border-[#f4cdc9]",
-  muted: "bg-transparent text-muted-foreground border-transparent",
+const textClasses: Record<Tone, string> = {
+  neutral: "text-[#526174]",
+  info: "text-[#245f93]",
+  success: "text-[#18794e]",
+  warning: "text-[#996515]",
+  critical: "text-[#b42318]",
+  muted: "text-muted-foreground",
 };
 
 const dotClasses: Record<Tone, string> = {
-  neutral: "bg-[#68778a]",
+  neutral: "bg-[#9aa6b2]",
   info: "bg-[#245f93]",
   success: "bg-[#18794e]",
-  warning: "bg-[#996515]",
+  warning: "bg-[#d9a441]",
   critical: "bg-[#b42318]",
-  muted: "bg-[#9aa6b2]",
+  muted: "bg-[#c2cad3]",
 };
 
 const STATUS_TONES: Record<string, { tone: Tone; label: string }> = {
@@ -58,6 +58,10 @@ interface StatusBadgeProps {
   showDot?: boolean;
 }
 
+/**
+ * Calm status presentation: a small colour dot plus plain text.
+ * Never a saturated chip — colour is secondary to the label.
+ */
 export function StatusBadge({
   status,
   label,
@@ -68,8 +72,8 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[12px] font-medium leading-5",
-        toneClasses[config.tone],
+        "inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] leading-5",
+        textClasses[config.tone],
         className,
       )}
     >
@@ -95,7 +99,7 @@ export function DelayBadge({
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[#c9e7d5] bg-[#edf8f1] px-2 py-0.5 text-[12px] font-medium text-[#18794e]",
+          "inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-medium text-[#18794e]",
           className,
         )}
       >
@@ -107,7 +111,7 @@ export function DelayBadge({
     return (
       <span
         className={cn(
-          "inline-flex items-center whitespace-nowrap rounded-md border border-[#f0e0b8] bg-[#fff7e6] px-2 py-0.5 text-[12px] font-medium text-[#996515]",
+          "inline-flex items-center whitespace-nowrap text-[13px] font-medium text-[#996515]",
           className,
         )}
       >
@@ -118,7 +122,7 @@ export function DelayBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-2 py-0.5 text-[12px] font-medium text-[#b42318]",
+        "inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-medium text-[#b42318]",
         className,
       )}
     >

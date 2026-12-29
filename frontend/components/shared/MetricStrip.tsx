@@ -18,8 +18,8 @@ const toneClasses: Record<NonNullable<MetricItem["tone"]>, string> = {
 };
 
 /**
- * Unified horizontal summary strip with subtle separators — used instead of
- * floating KPI cards so numbers read like an operational summary.
+ * One quiet summary surface with hairline separators — numbers read like an
+ * operational summary, not marketing tiles.
  */
 export function MetricStrip({
   items,
@@ -31,26 +31,26 @@ export function MetricStrip({
   return (
     <div
       className={cn(
-        "grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6",
+        "grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6",
         className,
       )}
     >
       {items.map((item) => {
         const body = (
           <>
-            <div className="text-[12px] font-medium leading-4 text-muted-foreground">
+            <div className="text-[13px] leading-5 text-muted-foreground">
               {item.label}
             </div>
             <div
               className={cn(
-                "mt-1.5 text-[26px] font-semibold leading-8 num tracking-[-0.01em]",
+                "mt-1 text-[28px] font-semibold leading-9 num tracking-[-0.015em]",
                 toneClasses[item.tone ?? "default"],
               )}
             >
               {item.value}
             </div>
             {item.hint ? (
-              <div className="mt-0.5 text-[12px] leading-4 text-muted-foreground">
+              <div className="mt-0.5 text-[12.5px] leading-4 text-muted-foreground">
                 {item.hint}
               </div>
             ) : null}
@@ -62,14 +62,14 @@ export function MetricStrip({
               key={item.label}
               type="button"
               onClick={item.onClick}
-              className="px-4 py-3.5 text-left transition-colors hover:bg-[#f8fafc]"
+              className="px-5 py-4 text-left transition-colors duration-150 hover:bg-[#f8fafc]"
             >
               {body}
             </button>
           );
         }
         return (
-          <div key={item.label} className="px-4 py-3.5">
+          <div key={item.label} className="px-5 py-4">
             {body}
           </div>
         );
@@ -102,9 +102,9 @@ export function ProgressBar({
           ? "bg-[#b42318]"
           : "bg-[#245f93]";
   return (
-    <div className={cn("flex items-center gap-2", className)}>
+    <div className={cn("flex items-center gap-2.5", className)}>
       <div
-        className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e7ecf1]"
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#eef1f4]"
         role="progressbar"
         aria-valuenow={safe}
         aria-valuemin={0}
@@ -116,7 +116,7 @@ export function ProgressBar({
         />
       </div>
       {showLabel ? (
-        <span className="w-12 shrink-0 text-right text-[12.5px] num text-muted-foreground">
+        <span className="w-12 shrink-0 text-right text-[13px] num text-muted-foreground">
           {value === null ? "—" : `${value.toFixed(1)}%`}
         </span>
       ) : null}
