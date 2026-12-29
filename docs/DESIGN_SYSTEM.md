@@ -73,7 +73,7 @@ percentages, quantities and every numeric table cell.
 | Component | File | Notes |
 | --- | --- | --- |
 | `PageHeader`, `Breadcrumbs` | `shared/PageHeader.tsx` | 24px title + subtitle + actions; breadcrumbs only where the top bar has no trail |
-| `Panel` | `shared/Panel.tsx` | Quiet white surface — no header rule, generous padding, `flush` variant for tables |
+| `Panel` | `shared/Panel.tsx` | Borderless white card (structure comes from the grey page behind it) — no header rule, generous padding, `flush` variant for tables |
 | `Toolbar`, `Field`, `SelectControl`, `TextInput`, `SearchInput`, `EmptyState`, `LoadingRows` | `shared/Controls.tsx` | Borderless toolbar (filters sit on the page), 40px controls, visible 13px labels |
 | `DataTable`, `TableShell`, `NumericCell`, `TextCell` | `shared/Table.tsx` | Sentence-case headers, sticky header, tabular numerals, optional `compact` |
 | `MetricStrip`, `ProgressBar` | `shared/MetricStrip.tsx` | Unified metric strip with separators (never KPI card grids); 1.5px progress bars |
@@ -89,10 +89,18 @@ percentages, quantities and every numeric table cell.
   Overview · Projects · Reports · Monitoring · Administration. Items render
   only when the session grants a permission; empty groups disappear.
   Active item: `--nav-active` background, white text.
-- **Top bar** (56px): sidebar toggle, single breadcrumb trail, no account
+- **Top bar** (56px): sidebar toggle only — the page title below is the
+  single source of location, so no breadcrumb trail repeats it. No account
   duplication (the account lives in the sidebar footer with initials
   avatar, name, designation · unit, menu and version line).
 - Section labels: 11.5px semibold `#8BA0B4`, sentence case.
+
+**Screen density rules.** Dashboards show at most a metric strip plus two
+content panels (HQ: division performance + attention; project overview:
+activity progress + project information; workspace: today's reporting +
+projects, or one friendly empty state). Detail that has its own page
+(deadlines, recent reports, manpower, status mix) is never duplicated on a
+dashboard.
 
 ## Status indicators
 

@@ -31,7 +31,7 @@ export function MetricStrip({
   return (
     <div
       className={cn(
-        "grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6",
+        "grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl bg-card sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6",
         className,
       )}
     >

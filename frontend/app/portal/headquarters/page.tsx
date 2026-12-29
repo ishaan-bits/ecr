@@ -13,67 +13,9 @@ import { MetricStrip, ProgressBar } from "@/components/shared/MetricStrip";
 import { Panel } from "@/components/shared/Panel";
 import { Toolbar, SelectControl, EmptyState, LoadingRows } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
-import { StatusBadge, DelayBadge } from "@/components/shared/StatusBadge";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import type { Option } from "@/lib/api/types";
-
-function StatusDistribution({
-  rows,
-}: {
-  rows: { status: string; label: string; count: number }[];
-}) {
-  const total = rows.reduce((sum, row) => sum + row.count, 0);
-  const colors: Record<string, string> = {
-    in_progress: "#245f93",
-    planned: "#68778a",
-    completed: "#18794e",
-    on_hold: "#996515",
-    cancelled: "#cdd5df",
-  };
-  if (total === 0) {
-    return <EmptyState title="No projects match the current filters" />;
-  }
-  return (
-    <div>
-      <div className="flex h-2.5 w-full overflow-hidden rounded bg-[#eef1f4]" aria-hidden>
-        {rows
-          .filter((row) => row.count > 0)
-          .map((row) => (
-            <div
-              key={row.status}
-              style={{
-                width: `${(row.count / total) * 100}%`,
-                backgroundColor: colors[row.status] ?? "#8a97a4",
-              }}
-              title={`${row.label}: ${row.count}`}
-            />
-          ))}
-      </div>
-      <ul className="mt-3 space-y-2">
-        {rows
-          .filter((row) => row.count > 0)
-          .map((row) => (
-            <li key={row.status} className="flex items-center justify-between gap-2 text-[12.5px]">
-              <span className="flex min-w-0 items-center gap-2">
-                <span
-                  className="size-2.5 shrink-0 rounded-sm"
-                  style={{ backgroundColor: colors[row.status] ?? "#68778a" }}
-                  aria-hidden
-                />
-                <span className="truncate text-foreground">{row.label}</span>
-              </span>
-              <span className="shrink-0 num font-medium">
-                {row.count}
-                <span className="ml-1 text-[11.5px] font-normal text-muted-foreground">
-                  ({Math.round((row.count / total) * 100)}%)
-                </span>
-              </span>
-            </li>
-          ))}
-      </ul>
-    </div>
-  );
-}
 
 export default function HeadquartersDashboardPage() {
   const router = useRouter();
@@ -321,18 +263,6 @@ export default function HeadquartersDashboardPage() {
               </TableShell>
             </Panel>
 
-            <Panel title="Project status distribution" description="Current portfolio mix">
-              {divisionsData?.divisions.filter(d => d.unit_type === "headquarters").map(d => <Link key={d.id} className="mb-3 block border-b pb-3 text-sm text-primary hover:underline" href={`/portal/projects?division=${d.id}`}>{d.name} · {d.total_projects} headquarters projects →</Link>)}
-              <StatusDistribution rows={dashboard.status_distribution} />
-              <p className="mt-4 border-t border-dashed border-border pt-2.5 text-[11.5px] leading-4 text-muted-foreground">
-                Indicative progress is the unweighted average of measurable activity completion
-                percentages (capped at 100% per activity). It is a demonstration measure, not an
-                official railway progress methodology.
-              </p>
-            </Panel>
-          </div>
-
-          <div className="mb-4 grid gap-4 xl:grid-cols-2">
             <Panel
               title="Projects requiring attention"
               description="Overdue targets, held work and near-term completions"
@@ -382,84 +312,7 @@ export default function HeadquartersDashboardPage() {
                 </DataTable>
               </TableShell>
             </Panel>
-
-            <Panel title="Upcoming deadlines" description="Completion targets in the next 45 days" flush>
-              <TableShell className="border-0" maxHeight="320px">
-                <DataTable headers={["Project", "Division", "Target date", "Days remaining", "Progress"]}>
-                  {dashboard.upcoming_deadlines.length === 0 ? (
-                    <tr>
-                      <td colSpan={5}>
-                        <EmptyState title="No deadlines in the next 45 days" />
-                      </td>
-                    </tr>
-                  ) : (
-                    dashboard.upcoming_deadlines.map((row) => (
-                      <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
-                        <td className="px-3 py-2.5 pl-4">
-                          <Link href={`/portal/projects/${row.id}`} className="font-medium text-primary underline-offset-2 hover:underline">
-                            {row.project_code}
-                          </Link>
-                          <div className="text-[12px] text-muted-foreground">{row.project_name}</div>
-                        </td>
-                        <TextCell className="text-muted-foreground">{row.division_code}</TextCell>
-                        <TextCell className="num whitespace-nowrap">{formatDate(row.target_date)}</TextCell>
-                        <TextCell>
-                          <DelayBadge days={-row.days_remaining} />
-                        </TextCell>
-                        <td className="w-28 px-3 py-2.5">
-                          <ProgressBar value={row.indicative_progress} showLabel overdue={row.days_remaining < 0} />
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </DataTable>
-              </TableShell>
-            </Panel>
           </div>
-
-          <Panel
-            title="Recent daily progress submissions"
-            description="Latest filed reports across the zone"
-            actions={
-              <Link
-                href="/portal/reports/daily"
-                className="inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline"
-              >
-                All reports <ArrowRight className="size-3.5" />
-              </Link>
-            }
-            flush
-          >
-            <TableShell className="border-0">
-              <DataTable headers={["Reporting date", "Project", "Division", "Status", "Entries", "Updated"]}>
-                {dashboard.recent_reports.length === 0 ? (
-                  <tr>
-                    <td colSpan={6}>
-                      <EmptyState title="No reports recorded yet" description="Daily progress submissions will appear here once field personnel begin reporting." />
-                    </td>
-                  </tr>
-                ) : (
-                  dashboard.recent_reports.map((row) => (
-                    <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
-                      <TextCell className="num whitespace-nowrap">{formatDate(row.reporting_date)}</TextCell>
-                      <td className="px-3 py-2.5">
-                        <Link href={`/portal/projects/${row.project_id}`} className="font-medium text-primary underline-offset-2 hover:underline">
-                          {row.project_code}
-                        </Link>
-                        <div className="text-[12px] text-muted-foreground">{row.project_name}</div>
-                      </td>
-                      <TextCell className="text-muted-foreground">{row.division_code}</TextCell>
-                      <TextCell>
-                        <StatusBadge status={row.status} label={row.status_label} />
-                      </TextCell>
-                      <NumericCell>{row.entry_count}</NumericCell>
-                      <TextCell className="text-muted-foreground">{formatDateTime(row.updated_at)}</TextCell>
-                    </tr>
-                  ))
-                )}
-              </DataTable>
-            </TableShell>
-          </Panel>
         </>
       ) : !isError && isLoading ? (
         <Panel>

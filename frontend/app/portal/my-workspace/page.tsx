@@ -4,11 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardList, FileSpreadsheet } from "lucide-react";
-import { cn } from "cn";
 import { api } from "@/lib/api/client";
 import type { DailyReportListItem, Project, ProjectActivity, SessionWorkspace } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ProgressBar } from "@/components/shared/MetricStrip";
 import { Panel } from "@/components/shared/Panel";
@@ -109,8 +108,6 @@ export default function MyWorkspacePage() {
   const personal = can("dashboard.view_personal") || can("dashboard.view_project");
   const projects = useQuery({queryKey: ["workspace-projects"], queryFn: () => api.get<Project[]>("/projects/"), enabled: personal});
   const activities = useQuery({queryKey: ["workspace-activities"], queryFn: () => api.get<ProjectActivity[]>("/activities/", {query:{is_active:1}}), enabled: personal});
-  const history = useQuery({queryKey: ["reports", "history", canVerify], enabled: personal,
-    queryFn: () => api.get<{ results: DailyReportListItem[] }>("/reports/daily/", {query:{mine:canVerify ? undefined : 1, limit:12}})});
   const today = pending?.today;
   const first = projects.data?.length === 1 ? `?project=${projects.data[0].id}` : "";
   const entry = `/portal/reports/daily/entry${first}`;
@@ -228,8 +225,7 @@ export default function MyWorkspacePage() {
         </Panel>
       )}
 
-      <div className={cn("mb-5 grid gap-5", personal && "xl:grid-cols-2")}>
-        {personal && (
+      {personal && (
           <Panel title="My projects" description="Assigned work with current progress" flush>
           {projects.isLoading ? (
             <div className="p-1">
@@ -280,60 +276,19 @@ export default function MyWorkspacePage() {
         </Panel>
       )}
 
-      <Panel title="Recent submissions" flush>
-        {history.isLoading ? (
-          <div className="p-1">
-            <table className="w-full">
-              <tbody>
-                <LoadingRows columns={4} rows={4} />
-              </tbody>
-            </table>
-          </div>
-        ) : history.data && history.data.results.length > 0 ? (
-          <TableShell className="border-0">
-            <DataTable headers={["Reporting date", "Project", "Updated", "Status"]}>
-              {history.data.results.slice(0, 12).map((row) => (
-                <tr
-                  key={row.id}
-                  className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]"
-                >
-                  <TextCell className="num pl-4">{formatDate(row.reporting_date)}</TextCell>
-                  <td className="px-3 py-2.5">
-                    <Link
-                      href={`/portal/reports/daily/entry?project=${row.project}&date=${row.reporting_date}`}
-                      className="font-medium text-foreground underline-offset-2 hover:text-primary hover:underline"
-                    >
-                      {row.project_code}
-                    </Link>
-                    <div className="text-[12px] text-muted-foreground">{row.project_name}</div>
-                    {row.reviewer_remark ? (
-                      <div className="text-[12px] text-[#996515]">
-                        Correction: {row.reviewer_remark}
-                      </div>
-                    ) : null}
-                  </td>
-                  <TextCell className="text-muted-foreground num">
-                    {formatDateTime(row.updated_at)}
-                  </TextCell>
-                  <TextCell>
-                    <StatusBadge status={row.status} label={row.status_label} />
-                  </TextCell>
-                </tr>
-              ))}
-            </DataTable>
-          </TableShell>
-        ) : (
+      {!personal && !canSubmit && !canVerify && !canApprove ? (
+        <Panel className="mb-5">
           <EmptyState
-            title={history.error ? "Unable to load submission history" : "No previous reports"}
-            description={
-              history.error
-                ? "Please try again."
-                : "Reports you submit will appear here with their current status."
+            title="Nothing needs your attention"
+            description="Pending work appears here. Portfolio views are on your dashboard and the division pages."
+            action={
+              <Link href="/portal/dashboard" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Open my dashboard
+              </Link>
             }
           />
-        )}
         </Panel>
-      </div>
+      ) : null}
 
       <div className="flex flex-wrap gap-5 [&>*]:min-w-[min(100%,360px)] [&>*]:flex-1">
         <PermissionGate code="dpr.submit">

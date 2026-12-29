@@ -87,7 +87,6 @@ const NAV: NavSection[] = [
   {
     section: "Reports",
     items: [
-      { href: "/portal/reports/daily/entry", label: "Record daily progress", icon: ClipboardList, anyOf: ["dpr.create"] },
       { href: "/portal/reports/daily", label: "Daily reports", icon: ClipboardList, anyOf: ["dpr.view"] },
       { href: "/portal/reports/weekly", label: "Weekly reports", icon: CalendarRange, anyOf: ["weekly.view"] },
       {
@@ -114,33 +113,6 @@ const NAV: NavSection[] = [
       { href: "/portal/admin/settings", label: "Settings", icon: Settings, anyOf: ["settings.manage"] },
     ],
   },
-];
-
-const CRUMBS: { match: RegExp; label: string; parent?: { href: string; label: string } }[] = [
-  { match: /^\/portal\/dashboard$/, label: "Dashboard" },
-  { match: /^\/portal\/my-workspace$/, label: "My workspace" },
-  { match: /^\/portal\/headquarters$/, label: "Headquarters" },
-  { match: /^\/portal\/divisions$/, label: "Divisions" },
-  { match: /^\/portal\/divisions\/\d+\/dashboard$/, label: "Division dashboard", parent: { href: "/portal/divisions", label: "Divisions" } },
-  { match: /^\/portal\/divisions\/\d+/, label: "Division", parent: { href: "/portal/divisions", label: "Divisions" } },
-  { match: /^\/portal\/organisation$/, label: "Organisation" },
-  { match: /^\/portal\/projects$/, label: "Projects" },
-  { match: /^\/portal\/projects\/\d+/, label: "Project", parent: { href: "/portal/projects", label: "Projects" } },
-  { match: /^\/portal\/activities$/, label: "Activities" },
-  { match: /^\/portal\/contractors$/, label: "Contractors" },
-  { match: /^\/portal\/reports\/daily\/entry/, label: "Record daily progress", parent: { href: "/portal/reports/daily", label: "Daily reports" } },
-  { match: /^\/portal\/reports\/daily$/, label: "Daily reports" },
-  { match: /^\/portal\/reports\/weekly$/, label: "Weekly reports" },
-  { match: /^\/portal\/reports\/excel$/, label: "Excel imports" },
-  { match: /^\/portal\/monitoring\/deadlines$/, label: "Deadlines" },
-  { match: /^\/portal\/monitoring\/manpower$/, label: "Manpower" },
-  { match: /^\/portal\/monitoring\/history$/, label: "Activity history" },
-  { match: /^\/portal\/admin\/users$/, label: "Employees" },
-  { match: /^\/portal\/admin\/roles$/, label: "Roles and access" },
-  { match: /^\/portal\/admin\/settings$/, label: "Settings" },
-  { match: /^\/portal\/administration$/, label: "Administration" },
-  { match: /^\/portal\/profile\/change-password$/, label: "Change password", parent: { href: "/portal/profile", label: "My profile" } },
-  { match: /^\/portal\/profile$/, label: "My profile" },
 ];
 
 const SIDEBAR_KEY = "ecr-sidebar-collapsed";
@@ -362,12 +334,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const crumb = CRUMBS.find((entry) => entry.match.test(pathname));
-  const items = [
-    ...(crumb?.parent ? [{ label: crumb.parent.label, href: crumb.parent.href }] : []),
-    ...(crumb ? [{ label: crumb.label }] : []),
-  ];
-
   const sidebarWidth = collapsed ? "lg:w-[68px]" : "lg:w-[236px]";
   const mainOffset = collapsed ? "lg:pl-[68px]" : "lg:pl-[236px]";
 
@@ -459,35 +425,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <PanelLeftClose className="size-[18px]" strokeWidth={1.75} />
             )}
           </button>
-
-          <nav
-            aria-label="Breadcrumb"
-            className="flex min-w-0 items-center gap-1.5 text-[13px]"
-          >
-            {items.length === 0 ? (
-              <span className="text-muted-foreground">Management Portal</span>
-            ) : (
-              items.map((item, index) => (
-                <React.Fragment key={`${item.label}-${index}`}>
-                  {index > 0 ? (
-                    <span className="text-[#9aa6b2]" aria-hidden>
-                      /
-                    </span>
-                  ) : null}
-                  {item.href ? (
-                    <Link
-                      href={item.href}
-                      className="text-muted-foreground transition-colors duration-150 hover:text-primary"
-                    >
-                      {item.label}
-                    </Link>
-                  ) : (
-                    <span className="truncate font-medium text-foreground">{item.label}</span>
-                  )}
-                </React.Fragment>
-              ))
-            )}
-          </nav>
 
           <div className="ml-auto flex items-center gap-2" />
         </header>

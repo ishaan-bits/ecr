@@ -655,94 +655,9 @@ export default function ProjectDetailPage() {
                 ) : null}
               </Panel>
 
-              {can("manpower.view") && <Panel title="Manpower reported" description="Activity-level deployments">
-                <p className="text-[21px] font-semibold num">
-                  {formatNumber(data.manpower.total_activity_deployments)}
-                </p>
-                <p className="text-[11.5px] text-muted-foreground">
-                  over {data.manpower.days_covered} reporting days
-                </p>
-                <p className="mt-2 text-[11px] leading-4 text-muted-foreground">{data.manpower.note}</p>
-              </Panel>}
             </div>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-3">
-            <Panel title="Recent daily progress" flush>
-              <TableShell className="border-0" maxHeight="280px">
-                <DataTable headers={["Date", "Status", "Entries"]}>
-                  {data.recent_reports.length === 0 ? (
-                    <tr>
-                      <td colSpan={3}>
-                        <EmptyState title="No reports yet" description="Record the first daily progress entry." />
-                      </td>
-                    </tr>
-                  ) : (
-                    data.recent_reports.map((report) => (
-                      <tr key={report.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
-                        <TextCell className="num">{formatDate(report.reporting_date)}</TextCell>
-                        <TextCell>
-                          <StatusBadge status={report.status} label={report.status_label} />
-                        </TextCell>
-                        <NumericCell>{report.entry_count}</NumericCell>
-                      </tr>
-                    ))
-                  )}
-                </DataTable>
-              </TableShell>
-            </Panel>
-
-            <Panel title="Upcoming activity targets" flush>
-              <TableShell className="border-0" maxHeight="280px">
-                <DataTable headers={["Activity", "Target", "In", "Completion"]}>
-                  {data.upcoming_activities.length === 0 ? (
-                    <tr>
-                      <td colSpan={4}>
-                        <EmptyState title="No upcoming activity targets" />
-                      </td>
-                    </tr>
-                  ) : (
-                    data.upcoming_activities.map((row) => (
-                      <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
-                        <td className="px-3 py-2.5 pl-4 text-[12.5px]">{row.activity_name}</td>
-                        <TextCell className="num">{formatDate(row.target_date)}</TextCell>
-                        <TextCell>
-                          <DelayBadge days={-(row.days_remaining ?? 0)} />
-                        </TextCell>
-                        <TextCell className="num text-muted-foreground">
-                          {row.completion_percent === null ? "—" : formatPercent(row.completion_percent)}
-                        </TextCell>
-                      </tr>
-                    ))
-                  )}
-                </DataTable>
-              </TableShell>
-            </Panel>
-
-            <Panel title="Delayed activities" flush>
-              <TableShell className="border-0" maxHeight="280px">
-                <DataTable headers={["Activity", "Target", "Remaining"]}>
-                  {data.delayed_activities.length === 0 ? (
-                    <tr>
-                      <td colSpan={3}>
-                        <EmptyState title="No delayed activities" description="All activity targets are still ahead." />
-                      </td>
-                    </tr>
-                  ) : (
-                    data.delayed_activities.map((row) => (
-                      <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
-                        <td className="px-3 py-2.5 pl-4 text-[12.5px]">{row.activity_name}</td>
-                        <TextCell className="num">{formatDate(row.target_date)}</TextCell>
-                        <TextCell className="num text-[#b42318]">
-                          {formatNumber(row.remaining_quantity)} {row.unit}
-                        </TextCell>
-                      </tr>
-                    ))
-                  )}
-                </DataTable>
-              </TableShell>
-            </Panel>
-          </div>
         </TabsContent>
 
         {/* ----------------------------- Activities ----------------------------- */}

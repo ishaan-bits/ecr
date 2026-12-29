@@ -25,7 +25,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        "rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(20,32,46,0.05)]",
+        "rounded-xl bg-card",
         className,
       )}
     >
