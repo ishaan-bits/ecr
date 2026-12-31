@@ -74,9 +74,10 @@ percentages, quantities and every numeric table cell.
 | --- | --- | --- |
 | `PageHeader`, `Breadcrumbs` | `shared/PageHeader.tsx` | 24px title + subtitle + actions; breadcrumbs only where the top bar has no trail |
 | `Panel` | `shared/Panel.tsx` | Borderless white card (structure comes from the grey page behind it) — no header rule, generous padding, `flush` variant for tables |
+| `StatBoxes` | `shared/StatBox.tsx` | Big colour-coded work boxes for dashboards (36px tabular numbers on tinted tiles); counts link to the matching filtered list |
 | `Toolbar`, `Field`, `SelectControl`, `TextInput`, `SearchInput`, `EmptyState`, `LoadingRows` | `shared/Controls.tsx` | Borderless toolbar (filters sit on the page), 40px controls, visible 13px labels |
 | `DataTable`, `TableShell`, `NumericCell`, `TextCell` | `shared/Table.tsx` | Sentence-case headers, sticky header, tabular numerals, optional `compact` |
-| `MetricStrip`, `ProgressBar` | `shared/MetricStrip.tsx` | Unified metric strip with separators (never KPI card grids); 1.5px progress bars |
+| `MetricStrip`, `ProgressBar` | `shared/MetricStrip.tsx` | Quiet inline strip (admin pages); 1.5px progress bars with colour bands |
 | `StatusBadge`, `DelayBadge`, `statusTone` | `shared/StatusBadge.tsx` | Dot + label chip; single source of status colour |
 | `Button` / `buttonVariants` | `ui/button.tsx` | Variants default/outline/secondary/ghost/destructive; sizes xs(24)/sm(32)/default(40) |
 | Sidebar/topbar shell | `layout/AppShell.tsx` | Collapsible navy sidebar + white top bar |
@@ -95,12 +96,15 @@ percentages, quantities and every numeric table cell.
   avatar, name, designation · unit, menu and version line).
 - Section labels: 11.5px semibold `#8BA0B4`, sentence case.
 
-**Screen density rules.** Dashboards show at most a metric strip plus two
-content panels (HQ: division performance + attention; project overview:
-activity progress + project information; workspace: today's reporting +
-projects, or one friendly empty state). Detail that has its own page
-(deadlines, recent reports, manpower, status mix) is never duplicated on a
-dashboard.
+**Screen density rules.** Every role dashboard opens with **StatBoxes** —
+big colour-coded tiles (work done in green, pending in amber, overdue in
+red, under way in blue) whose counts double as links to the filtered lists.
+Below them: at most two content panels (HQ: division performance +
+attention; project overview: activity progress + project information;
+workspace: today's reporting + projects; division: the project register).
+Detail that has its own page (deadlines, recent reports, manpower, status
+mix, verification queues) is never duplicated on a dashboard — the boxes
+link to it instead.
 
 ## Status indicators
 

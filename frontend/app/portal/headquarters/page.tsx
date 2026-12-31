@@ -9,7 +9,8 @@ import { useDivisions, useHeadquartersDashboard, useOptions } from "@/lib/hooks"
 import { formatDate, formatNumber, formatDateTime } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { MetricStrip, ProgressBar } from "@/components/shared/MetricStrip";
+import { ProgressBar } from "@/components/shared/MetricStrip";
+import { StatBoxes } from "@/components/shared/StatBox";
 import { Panel } from "@/components/shared/Panel";
 import { Toolbar, SelectControl, EmptyState, LoadingRows } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
@@ -169,38 +170,46 @@ export default function HeadquartersDashboardPage() {
 
       {dashboard ? (
         <>
-          <MetricStrip
+          <StatBoxes
             items={[
-              { label: "Total projects", value: formatNumber(dashboard.metrics.total_projects) },
+              {
+                label: "Total projects",
+                value: formatNumber(dashboard.metrics.total_projects),
+                href: "/portal/projects",
+              },
               {
                 label: "Active",
                 value: formatNumber(dashboard.metrics.active_projects),
                 tone: "info",
+                href: "/portal/projects?status=in_progress",
               },
               {
                 label: "Completed",
                 value: formatNumber(dashboard.metrics.completed_projects),
                 tone: "success",
+                href: "/portal/projects?status=completed",
               },
               {
                 label: "Delayed",
                 value: formatNumber(dashboard.metrics.delayed_projects),
-                tone: dashboard.metrics.delayed_projects > 0 ? "critical" : "default",
+                tone: dashboard.metrics.delayed_projects > 0 ? "critical" : "neutral",
                 hint: "Target date passed",
+                href: "/portal/projects?overdue=1",
               },
               {
                 label: "Pending reports",
                 value: formatNumber(dashboard.metrics.reports_pending),
-                hint: `${dashboard.metrics.reports_submitted} submitted of ${dashboard.metrics.reports_expected} expected`,
+                hint: `${dashboard.metrics.reports_submitted} of ${dashboard.metrics.reports_expected} submitted`,
                 tone: dashboard.metrics.reports_pending > 0 ? "warning" : "success",
+                href: "/portal/reports/daily",
               },
               {
                 label: "On hold",
                 value: formatNumber(dashboard.metrics.on_hold_projects),
-                tone: dashboard.metrics.on_hold_projects > 0 ? "warning" : "default",
+                tone: dashboard.metrics.on_hold_projects > 0 ? "warning" : "neutral",
+                href: "/portal/projects?status=on_hold",
               },
             ]}
-            className="mb-4"
           />
 
           <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

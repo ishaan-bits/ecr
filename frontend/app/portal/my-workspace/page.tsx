@@ -5,17 +5,17 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardList, FileSpreadsheet } from "lucide-react";
 import { api } from "@/lib/api/client";
-import type { DailyReportListItem, Project, ProjectActivity, SessionWorkspace } from "@/lib/api/types";
+import type { Project, ProjectActivity, SessionWorkspace } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ProgressBar } from "@/components/shared/MetricStrip";
 import { Panel } from "@/components/shared/Panel";
 import { EmptyState, LoadingRows } from "@/components/shared/Controls";
-import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
+import { DataTable, TableShell, TextCell } from "@/components/shared/Table";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { PermissionGate } from "@/components/authorization/PermissionGate";
 import { buttonVariants } from "@/components/ui/button";
+import { StatBoxes, type StatItem } from "@/components/shared/StatBox";
 
 interface PendingActions {
   today: string;
@@ -78,32 +78,8 @@ export default function MyWorkspacePage() {
   const canApprove = can("dpr.approve");
   const canSubmit = can("dpr.submit");
 
-  const { data: submittedData, isLoading: submittedLoading } = useQuery({
-    queryKey: ["reports", "submitted"],
-    queryFn: () =>
-      api.get<{ count: number; results: DailyReportListItem[] }>("/reports/daily/", {
-        query: { status: "submitted", queue: "review", limit: 12 },
-      }),
-    enabled: canVerify,
-  });
 
-  const { data: reviewedData, isLoading: reviewedLoading } = useQuery({
-    queryKey: ["reports", "reviewed"],
-    queryFn: () =>
-      api.get<{ count: number; results: DailyReportListItem[] }>("/reports/daily/", {
-        query: { status: "reviewed", queue: "review", limit: 12 },
-      }),
-    enabled: canApprove,
-  });
 
-  const { data: draftData, isLoading: draftLoading } = useQuery({
-    queryKey: ["reports", "drafts"],
-    queryFn: () =>
-      api.get<{ count: number; results: DailyReportListItem[] }>("/reports/daily/", {
-        query: { queue: "drafts", limit: 12 },
-      }),
-    enabled: canSubmit,
-  });
 
   const personal = can("dashboard.view_personal") || can("dashboard.view_project");
   const projects = useQuery({queryKey: ["workspace-projects"], queryFn: () => api.get<Project[]>("/projects/"), enabled: personal});
@@ -126,6 +102,70 @@ export default function MyWorkspacePage() {
   ) : (
     workspace?.label ?? "Your personal dashboard for assigned records and pending actions"
   );
+
+  const todayStatuses = Object.values(pending?.today_status ?? {});
+  const doneToday = todayStatuses.filter(
+    (value) => value === "submitted" || value === "reviewed" || value === "approved",
+  ).length;
+  const expectation = pending?.expectation;
+  const statItems: StatItem[] = [];
+  if (!personal) {
+    statItems.push({
+      label: "Reports expected today",
+      value: expectation ? formatNumber(expectation.expected) : "—",
+      hint: expectation ? formatDate(expectation.date) : undefined,
+      href: "/portal/reports/daily",
+    });
+  }
+  if (personal) {
+    statItems.push({
+      label: "Done today",
+      value: formatNumber(doneToday),
+      tone: doneToday > 0 ? "success" : "neutral",
+      hint: "reports filed",
+      href: "/portal/reports/daily",
+    });
+  }
+  if (canSubmit) {
+    statItems.push({
+      label: "To submit",
+      value: formatNumber(pending?.to_submit ?? 0),
+      tone: (pending?.to_submit ?? 0) > 0 ? "warning" : "neutral",
+      hint: "drafts and corrections",
+      href: "/portal/reports/daily?status=draft",
+    });
+  }
+  if (canVerify) {
+    statItems.push({
+      label: "Awaiting verification",
+      value: formatNumber(pending?.awaiting_verification ?? 0),
+      tone: (pending?.awaiting_verification ?? 0) > 0 ? "info" : "neutral",
+      href: "/portal/reports/daily?status=submitted",
+    });
+  }
+  if (canApprove) {
+    statItems.push({
+      label: "Awaiting approval",
+      value: formatNumber(pending?.awaiting_approval ?? 0),
+      tone: (pending?.awaiting_approval ?? 0) > 0 ? "info" : "neutral",
+      href: "/portal/reports/daily?status=reviewed",
+    });
+  }
+  if (!canVerify) {
+    statItems.push({
+      label: "Returned",
+      value: formatNumber(pending?.returned ?? 0),
+      tone: (pending?.returned ?? 0) > 0 ? "warning" : "neutral",
+      href: "/portal/reports/daily?status=returned",
+    });
+  }
+  statItems.push({
+    label: "Missing today",
+    value: expectation ? formatNumber(expectation.pending) : "—",
+    tone: (expectation?.pending ?? 0) > 0 ? "critical" : "success",
+    hint: expectation ? `of ${expectation.expected} expected` : undefined,
+    href: "/portal/reports/daily",
+  });
 
   return (
     <div>
@@ -150,6 +190,8 @@ export default function MyWorkspacePage() {
           </>
         }
       />
+
+      <StatBoxes items={statItems} />
 
       {personal && (
         <Panel
@@ -276,116 +318,6 @@ export default function MyWorkspacePage() {
         </Panel>
       )}
 
-      {!personal && !canSubmit && !canVerify && !canApprove ? (
-        <Panel className="mb-5">
-          <EmptyState
-            title="Nothing needs your attention"
-            description="Pending work appears here. Portfolio views are on your dashboard and the division pages."
-            action={
-              <Link href="/portal/dashboard" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                Open my dashboard
-              </Link>
-            }
-          />
-        </Panel>
-      ) : null}
-
-      <div className="flex flex-wrap gap-5 [&>*]:min-w-[min(100%,360px)] [&>*]:flex-1">
-        <PermissionGate code="dpr.submit">
-          <Panel
-            title="Needs your attention"
-            description="Draft and returned reports you can continue editing"
-            flush
-          >
-            <QueueTable
-              rows={draftData?.results}
-              isLoading={draftLoading}
-              emptyTitle="No drafts waiting"
-              emptyDescription="New daily progress sheets you start will appear here until they are submitted."
-            />
-          </Panel>
-        </PermissionGate>
-
-        <PermissionGate code="dpr.verify">
-          <Panel
-            title="Awaiting verification"
-            description="Submitted reports in your jurisdiction"
-            flush
-          >
-            <QueueTable
-              rows={submittedData?.results}
-              isLoading={submittedLoading}
-              emptyTitle="Nothing to verify"
-              emptyDescription="Submitted reports assigned to your jurisdiction will appear here."
-            />
-          </Panel>
-        </PermissionGate>
-
-        <PermissionGate code="dpr.approve">
-          <Panel
-            title="Awaiting approval"
-            description="Verified reports ready for final approval"
-            flush
-          >
-            <QueueTable
-              rows={reviewedData?.results}
-              isLoading={reviewedLoading}
-              emptyTitle="Nothing to approve"
-              emptyDescription="Verified reports awaiting approval will appear here."
-            />
-          </Panel>
-        </PermissionGate>
-      </div>
     </div>
-  );
-}
-
-function QueueTable({
-  rows,
-  isLoading,
-  emptyTitle,
-  emptyDescription,
-}: {
-  rows: DailyReportListItem[] | undefined;
-  isLoading: boolean;
-  emptyTitle: string;
-  emptyDescription?: string;
-}) {
-  return (
-    <TableShell className="border-0" maxHeight="320px">
-      <DataTable headers={["Project", "Reporting date", "Status", "Entries"]}>
-        {isLoading ? (
-          <LoadingRows columns={4} rows={4} />
-        ) : !rows || rows.length === 0 ? (
-          <tr>
-            <td colSpan={4}>
-              <EmptyState title={emptyTitle} description={emptyDescription} />
-            </td>
-          </tr>
-        ) : (
-          rows.slice(0, 12).map((row) => (
-            <tr
-              key={row.id}
-              className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]"
-            >
-              <td className="py-2.5 pl-4 pr-3">
-                <Link
-                  href={`/portal/reports/daily/entry?project=${row.project}&date=${row.reporting_date}`}
-                  className="font-medium text-foreground underline-offset-2 hover:text-primary hover:underline"
-                >
-                  {row.project_code}
-                </Link>
-                <div className="text-[12px] text-muted-foreground">{row.project_name}</div>
-              </td>
-              <TextCell className="num">{formatDate(row.reporting_date)}</TextCell>
-              <TextCell>
-                <StatusBadge status={row.status} label={row.status_label} />
-              </TextCell>
-              <NumericCell>{row.entry_count}</NumericCell>
-            </tr>
-          ))
-        )}
-      </DataTable>
-    </TableShell>
   );
 }

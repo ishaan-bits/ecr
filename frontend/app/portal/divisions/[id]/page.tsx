@@ -11,11 +11,12 @@ import type { DivisionDashboard } from "@/lib/api/types";
 import { useOptions } from "@/lib/hooks";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { MetricStrip, ProgressBar } from "@/components/shared/MetricStrip";
+import { ProgressBar } from "@/components/shared/MetricStrip";
+import { StatBoxes } from "@/components/shared/StatBox";
 import { Panel } from "@/components/shared/Panel";
 import { Toolbar, SelectControl, EmptyState } from "@/components/shared/Controls";
-import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
-import { StatusBadge, DelayBadge } from "@/components/shared/StatusBadge";
+import { DataTable, TableShell, TextCell } from "@/components/shared/Table";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 export default function DivisionDetailPage() {
@@ -126,30 +127,44 @@ export default function DivisionDetailPage() {
         </div>
       </Toolbar>
 
-      <MetricStrip
-        className="mb-4"
+      <StatBoxes
         items={[
-          { label: "Total projects", value: formatNumber(data.metrics.total_projects) },
-          { label: "Active", value: formatNumber(data.metrics.active_projects), tone: "info" },
-          { label: "Completed", value: formatNumber(data.metrics.completed_projects), tone: "success" },
+          {
+            label: "Total projects",
+            value: formatNumber(data.metrics.total_projects),
+            href: `/portal/projects?division=${division.id}`,
+          },
+          {
+            label: "Active",
+            value: formatNumber(data.metrics.active_projects),
+            tone: "info",
+            href: `/portal/projects?division=${division.id}&status=in_progress`,
+          },
+          {
+            label: "Completed",
+            value: formatNumber(data.metrics.completed_projects),
+            tone: "success",
+            href: `/portal/projects?division=${division.id}&status=completed`,
+          },
           {
             label: "Delayed",
             value: formatNumber(data.metrics.delayed_projects),
-            tone: data.metrics.delayed_projects > 0 ? "critical" : "default",
-          },
-          {
-            label: "Reports submitted",
-            value: formatNumber(data.metrics.reports_submitted),
-            hint: `of ${data.metrics.reports_expected} expected`,
-            tone: "success",
+            tone: data.metrics.delayed_projects > 0 ? "critical" : "neutral",
+            href: `/portal/projects?division=${division.id}&overdue=1`,
           },
           {
             label: "Reports pending",
             value: formatNumber(data.metrics.reports_pending),
-            hint: `for ${formatDate(data.report_expectation.date)}`,
+            hint: `${data.metrics.reports_submitted} of ${data.metrics.reports_expected} submitted`,
             tone: data.metrics.reports_pending > 0 ? "warning" : "success",
+            href: `/portal/reports/daily?division=${division.id}`,
           },
-          { label: "On hold", value: formatNumber(data.metrics.on_hold_projects) },
+          {
+            label: "On hold",
+            value: formatNumber(data.metrics.on_hold_projects),
+            tone: data.metrics.on_hold_projects > 0 ? "warning" : "neutral",
+            href: `/portal/projects?division=${division.id}&status=on_hold`,
+          },
         ]}
       />
 
@@ -222,132 +237,6 @@ export default function DivisionDetailPage() {
         </Panel>
       </div>
 
-      <div className="mb-4 grid gap-4 xl:grid-cols-3">
-        <Panel title="Project status summary" flush className="xl:col-span-1">
-          <div className="p-4">
-            <ul className="space-y-2.5">
-              {data.status_distribution
-                .filter((row) => row.count > 0)
-                .map((row) => (
-                  <li key={row.status} className="flex items-center justify-between text-[12.5px]">
-                    <StatusBadge status={row.status} label={row.label} />
-                    <span className="num font-medium">{row.count}</span>
-                  </li>
-                ))}
-            </ul>
-            <div className="mt-4 border-t border-dashed border-border pt-3">
-              <h3 className="mb-2 text-[12.5px] font-medium text-[#495869]">
-                Manpower reported
-              </h3>
-              <p className="text-[21px] font-semibold num">
-                {formatNumber(data.manpower_summary.total_activity_deployments)}
-              </p>
-              <p className="text-[11.5px] text-muted-foreground">
-                activity-level deployments over {data.manpower_summary.days_covered} reporting days
-              </p>
-              <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
-                {data.manpower_summary.note}
-              </p>
-            </div>
-          </div>
-        </Panel>
-
-        <Panel title="Upcoming deadlines" description="Next 60 days" flush className="xl:col-span-1">
-          <TableShell className="border-0" maxHeight="300px">
-            <DataTable headers={["Project", "Target", "In"]}>
-              {data.upcoming_deadlines.length === 0 ? (
-                <tr>
-                  <td colSpan={3}>
-                    <EmptyState title="No upcoming deadlines" />
-                  </td>
-                </tr>
-              ) : (
-                data.upcoming_deadlines.map((row) => (
-                  <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
-                    <td className="px-3 py-2.5 pl-4">
-                      <Link href={`/portal/projects/${row.id}`} className="font-medium text-primary hover:underline">
-                        {row.project_code}
-                      </Link>
-                    </td>
-                    <TextCell className="num">{formatDate(row.target_date)}</TextCell>
-                    <TextCell>
-                      <DelayBadge days={-row.days_remaining} />
-                    </TextCell>
-                  </tr>
-                ))
-              )}
-            </DataTable>
-          </TableShell>
-        </Panel>
-
-        <Panel title="Delayed activities" description="Activity target dates already passed" flush className="xl:col-span-1">
-          <TableShell className="border-0" maxHeight="300px">
-            <DataTable headers={["Activity", "Project", "Target", "Remaining"]}>
-              {data.delayed_activities.length === 0 ? (
-                <tr>
-                  <td colSpan={4}>
-                    <EmptyState title="No delayed activities" description="Every activity target date is still ahead." />
-                  </td>
-                </tr>
-              ) : (
-                data.delayed_activities.map((row) => (
-                  <tr key={row.activity_id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
-                    <td className="px-3 py-2.5 pl-4">
-                      <div className="font-medium">{row.activity_name}</div>
-                      <div className="text-[11.5px] text-muted-foreground">{row.activity_code}</div>
-                    </td>
-                    <TextCell className="text-muted-foreground">{row.project_code}</TextCell>
-                    <TextCell className="num">{formatDate(row.target_date)}</TextCell>
-                    <TextCell className="num text-[#b42318]">
-                      {formatNumber(row.remaining_quantity)} {row.unit}
-                    </TextCell>
-                  </tr>
-                ))
-              )}
-            </DataTable>
-          </TableShell>
-        </Panel>
-      </div>
-
-      <Panel
-        title="Recent daily progress submissions"
-        description={`${division.name} — latest filed reports`}
-        actions={
-          <Link href={`/portal/reports/daily?division=${division.id}`} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline">
-            All reports <ArrowRight className="size-3.5" />
-          </Link>
-        }
-        flush
-      >
-        <TableShell className="border-0">
-          <DataTable headers={["Date", "Project", "Status", "Entries", "Updated"]}>
-            {data.recent_reports.length === 0 ? (
-              <tr>
-                <td colSpan={5}>
-                  <EmptyState title="No reports yet for this division" />
-                </td>
-              </tr>
-            ) : (
-              data.recent_reports.map((row) => (
-                <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
-                  <TextCell className="num">{formatDate(row.reporting_date)}</TextCell>
-                  <td className="px-3 py-2.5">
-                    <Link href={`/portal/projects/${row.project_id}`} className="font-medium text-primary hover:underline">
-                      {row.project_code}
-                    </Link>
-                    <div className="text-[12px] text-muted-foreground">{row.project_name}</div>
-                  </td>
-                  <TextCell>
-                    <StatusBadge status={row.status} label={row.status_label} />
-                  </TextCell>
-                  <NumericCell>{row.entry_count}</NumericCell>
-                  <TextCell className="text-muted-foreground">{formatDateTime(row.updated_at)}</TextCell>
-                </tr>
-              ))
-            )}
-          </DataTable>
-        </TableShell>
-      </Panel>
     </div>
   );
 }
