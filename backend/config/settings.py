@@ -176,6 +176,15 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(",")
     if o.strip()
 ]
+# The Vercel proxy rewrites Host to this service, so Django validates the
+# browser Origin against this list. Every Vercel deployment serves the app
+# from a fresh frontend-<hash>[-team].vercel.app URL, so a fixed list breaks
+# sign-in (and every other write) after each redeploy. Trust the platform
+# wildcard instead; the session and CSRF cookies are SameSite=Lax and are
+# therefore never sent on cross-site POSTs from other vercel.app hosts.
+for _origin in ("https://*.vercel.app",):
+    if _origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_origin)
 
 # ---------------------------------------------------------------------------
 # CORS - only the local frontend origin during development.
