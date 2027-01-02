@@ -7,26 +7,24 @@ import {
   Building2,
   CalendarRange,
   ChevronDown,
+  ClipboardCheck,
   ClipboardList,
-  Clock,
+  FilePlus2,
   FolderKanban,
-  History,
   LayoutDashboard,
   LogOut,
   Menu,
-  Network,
-  HardHat,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  Table2,
   UserCog,
   UserRound,
   Users,
   X,
-  Activity as ActivityIcon,
-  LayoutGrid,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api/client";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 import { useAuth } from "@/lib/auth";
 import {
@@ -43,89 +41,57 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   /** Permission codes: visible when the session grants ANY of them. */
   anyOf?: string[];
+  /** Exact-match active state (default also matches child paths). */
+  exact?: boolean;
+  /** Extra path prefixes that should highlight this item. */
+  activePrefixes?: string[];
+  /** Render a pending-count pill (Deputy CSTE review queue). */
+  badge?: "review";
 }
 
-interface NavSection {
-  section: string;
-  items: NavItem[];
-}
-
-const NAV: NavSection[] = [
-  {
-    section: "Overview",
-    items: [
+/**
+ * Three-tier navigation: CSTE, Deputy CSTE and SSE each get a short,
+ * role-appropriate list. Unknown/legacy roles fall back to Dashboard only.
+ */
+function navForRole(role: string | null | undefined): NavItem[] {
+  if (role === "cste") {
+    return [
       { href: "/portal/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/portal/my-workspace", label: "My workspace", icon: LayoutGrid, anyOf: ["dpr.view", "projects.view"] },
-      {
-        href: "/portal/headquarters",
-        label: "Headquarters",
-        icon: Building2,
-        anyOf: ["dashboard.view_zone"],
-      },
-      {
-        href: "/portal/divisions",
-        label: "Divisions",
-        icon: Building2,
-        anyOf: ["dashboard.view_division"],
-      },
-      {
-        href: "/portal/organisation",
-        label: "Organisation",
-        icon: Network,
-        anyOf: ["organisation.view"],
-      },
-    ],
-  },
-  {
-    section: "Projects",
-    items: [
+      { href: "/portal/divisions", label: "Divisions", icon: Building2, anyOf: ["dashboard.view_division"] },
       { href: "/portal/projects", label: "Projects", icon: FolderKanban, anyOf: ["projects.view"] },
-      { href: "/portal/activities", label: "Activities", icon: ActivityIcon, anyOf: ["activities.view"] },
-      { href: "/portal/contractors", label: "Contractors", icon: HardHat, anyOf: ["contractors.view"] },
-    ],
-  },
-  {
-    section: "Reports",
-    items: [
-      { href: "/portal/reports/daily", label: "Daily reports", icon: ClipboardList, anyOf: ["dpr.view"] },
-      { href: "/portal/reports/weekly", label: "Weekly reports", icon: CalendarRange, anyOf: ["weekly.view"] },
-      {
-        href: "/portal/reports/excel",
-        label: "Excel imports",
-        icon: Table2,
-        anyOf: ["excel_import.upload", "excel_import.view_own_history", "excel_import.view_scoped_history"],
-      },
-    ],
-  },
-  {
-    section: "Monitoring",
-    items: [
-      { href: "/portal/monitoring/deadlines", label: "Deadlines", icon: Clock, anyOf: ["projects.view"] },
-      { href: "/portal/monitoring/manpower", label: "Manpower", icon: Users, anyOf: ["manpower.view"] },
-      { href: "/portal/monitoring/history", label: "Activity history", icon: History, anyOf: ["audit.view"] },
-    ],
-  },
-  {
-    section: "Administration",
-    items: [
+      { href: "/portal/reports", label: "Reports", icon: ClipboardList, anyOf: ["dpr.view"], exact: true, activePrefixes: ["/portal/reports/daily", "/portal/reports/weekly"] },
       { href: "/portal/admin/users", label: "Employees", icon: UserCog, anyOf: ["users.view"] },
-      { href: "/portal/admin/roles", label: "Roles and access", icon: Users, anyOf: ["roles.view"] },
-      { href: "/portal/admin/settings", label: "Settings", icon: Settings, anyOf: ["settings.manage"] },
-    ],
-  },
-];
+    ];
+  }
+  if (role === "deputy_cste") {
+    return [
+      { href: "/portal/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/portal/projects", label: "Projects", icon: FolderKanban, anyOf: ["projects.view"] },
+      { href: "/portal/reports/review", label: "Review reports", icon: ClipboardCheck, anyOf: ["dpr.verify"], exact: true, badge: "review" },
+      { href: "/portal/reports", label: "Reports", icon: CalendarRange, anyOf: ["dpr.view"], exact: true, activePrefixes: ["/portal/reports/daily", "/portal/reports/weekly"] },
+      { href: "/portal/team", label: "My team", icon: Users, anyOf: ["users.view"] },
+    ];
+  }
+  if (role === "sse") {
+    return [
+      { href: "/portal/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/portal/projects", label: "My projects", icon: FolderKanban, anyOf: ["projects.view"] },
+      { href: "/portal/reports", label: "My reports", icon: ClipboardList, anyOf: ["dpr.view"], exact: true, activePrefixes: ["/portal/reports/daily", "/portal/reports/weekly"] },
+    ];
+  }
+  return [{ href: "/portal/dashboard", label: "Dashboard", icon: LayoutDashboard }];
+}
 
 const SIDEBAR_KEY = "ecr-sidebar-collapsed";
 
-function useVisibleNav(): NavSection[] {
-  const { canAny } = useAuth();
+function useVisibleNav(): NavItem[] {
+  const { canAny, session } = useAuth();
   return React.useMemo(
     () =>
-      NAV.map((group) => ({
-        ...group,
-        items: group.items.filter((item) => !item.anyOf || canAny(item.anyOf)),
-      })).filter((group) => group.items.length > 0),
-    [canAny],
+      navForRole(session?.role).filter(
+        (item) => !item.anyOf || canAny(item.anyOf),
+      ),
+    [canAny, session?.role],
   );
 }
 
@@ -137,51 +103,66 @@ function SidebarNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const sections = useVisibleNav();
+  const items = useVisibleNav();
+  const { session } = useAuth();
+  const isDeputy = session?.role === "deputy_cste";
+  const { data: pending } = useQuery({
+    queryKey: ["nav-review-count"],
+    queryFn: () =>
+      api.get<{ awaiting_verification: number }>("/dashboard/pending-actions/"),
+    enabled: isDeputy,
+    refetchInterval: 60_000,
+  });
+  const reviewCount = pending?.awaiting_verification ?? 0;
+
   return (
     <nav
       className="flex-1 overflow-y-auto px-2.5 py-3"
       aria-label="Main navigation"
     >
-      {sections.map((group) => (
-        <div key={group.section} className="mb-6">
-          {!collapsed ? (
-            <div className="px-3 pb-2 text-[11.5px] font-medium leading-4 text-[#7d93a8]">
-              {group.section}
-            </div>
-          ) : (
-            <div className="mx-3 mb-2 border-t border-[#243b52]" aria-hidden />
-          )}
-          <ul className="space-y-1">
-            {group.items.map((item) => {
-              const active =
-                pathname === item.href ||
-                (item.href !== "/portal/reports/daily" && pathname.startsWith(`${item.href}/`));
-              const Icon = item.icon;
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={onNavigate}
-                    aria-current={active ? "page" : undefined}
-                    title={collapsed ? item.label : undefined}
-                    className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2 text-[14px] leading-5 transition-colors duration-150",
-                      collapsed && "justify-center px-2 py-2.5",
-                      active
-                        ? "bg-nav-active font-medium text-white"
-                        : "text-[#c5d1dd] hover:bg-nav-hover hover:text-white",
-                    )}
-                  >
-                    <Icon className="size-[17px] shrink-0" strokeWidth={1.75} />
-                    {!collapsed ? <span className="truncate">{item.label}</span> : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+      <ul className="space-y-1">
+        {items.map((item) => {
+          const active =
+            pathname === item.href ||
+            (item.activePrefixes ?? []).some((prefix) => pathname.startsWith(prefix)) ||
+            (!item.exact && pathname.startsWith(`${item.href}/`));
+          const Icon = item.icon;
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                title={collapsed ? item.label : undefined}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-[14px] leading-5 transition-colors duration-150",
+                  collapsed && "justify-center px-2 py-2.5",
+                  active
+                    ? "bg-nav-active font-medium text-white"
+                    : "text-[#c5d1dd] hover:bg-nav-hover hover:text-white",
+                )}
+              >
+                <Icon className="size-[17px] shrink-0" strokeWidth={1.75} />
+                {!collapsed ? (
+                  <>
+                    <span className="truncate">{item.label}</span>
+                    {item.badge === "review" && reviewCount > 0 ? (
+                      <span
+                        className="ml-auto rounded-full bg-[#245f93] px-1.5 py-0.5 text-[11px] font-semibold leading-4 text-white num"
+                        aria-label={`${reviewCount} reports awaiting review`}
+                      >
+                        {reviewCount}
+                      </span>
+                    ) : null}
+                  </>
+                ) : item.badge === "review" && reviewCount > 0 ? (
+                  <span className="absolute mt-[-14px] ml-4 size-2 rounded-full bg-[#d9a441]" aria-hidden />
+                ) : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }
@@ -269,13 +250,11 @@ function AccountArea({ collapsed }: { collapsed: boolean }) {
         <DropdownMenuItem onClick={() => router.push("/portal/profile")}>
           <UserRound className="mr-2 size-4" /> My profile
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => router.push("/portal/profile#assignments")}>
-          <LayoutGrid className="mr-2 size-4" />
-          {(session?.assignments.length ?? 0) > 1 ? "Switch workspace" : "My assignments"}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => router.push("/portal/profile/change-password")}>
-          <Settings className="mr-2 size-4" /> Change password
-        </DropdownMenuItem>
+        {session?.role === "cste" ? (
+          <DropdownMenuItem onClick={() => router.push("/portal/admin/settings")}>
+            <Settings className="mr-2 size-4" /> Settings
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => void logout()}>
           <LogOut className="mr-2 size-4" /> Sign out
@@ -286,6 +265,8 @@ function AccountArea({ collapsed }: { collapsed: boolean }) {
 }
 
 function SidebarFooter({ collapsed }: { collapsed: boolean }) {
+  const { session } = useAuth();
+  const isSse = session?.role === "sse";
   return (
     <div
       className={cn(
@@ -293,6 +274,20 @@ function SidebarFooter({ collapsed }: { collapsed: boolean }) {
         collapsed ? "px-2 py-2.5" : "px-2.5 py-3",
       )}
     >
+      {isSse ? (
+        <Link
+          href="/portal/reports/daily/entry"
+          className={cn(
+            buttonVariants({ variant: "default" }),
+            "mb-2 w-full justify-center",
+            collapsed && "size-10 px-0",
+          )}
+          title={collapsed ? "New DPR" : undefined}
+        >
+          <FilePlus2 className="size-4" />
+          {!collapsed ? "New DPR" : null}
+        </Link>
+      ) : null}
       <AccountArea collapsed={collapsed} />
       {!collapsed ? (
         <p className="mt-2.5 px-1 text-[10.5px] leading-4 text-[#6f8499]">

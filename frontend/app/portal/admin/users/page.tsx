@@ -29,8 +29,9 @@ function AccountPanel({ editor, choices, roles, close }: {
   const client = useQueryClient();
   const [mode, setMode] = React.useState(editor.mode);
   const [posting, setPosting] = React.useState(String(person?.unit ?? ""));
-  const [role, setRole] = React.useState("");
-  const [scope, setScope] = React.useState("");
+  const [role, setRole] = React.useState(person ? (roles.some(r => r.code === person.role) ? person.role : "") : "sse");
+  const [projects, setProjects] = React.useState<number[]>([]);
+  const [functional, setFunctional] = React.useState(String(person?.functional_manager ?? ""));
   const [section, setSection] = React.useState(String(person?.section ?? ""));
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -38,6 +39,27 @@ function AccountPanel({ editor, choices, roles, close }: {
   const assigning = mode === "create" || mode === "assign" || moving;
   const editable = person && person.id !== session?.user?.id && !person.protected;
   const title = {create: "Create employee account", edit: "Edit employee", assign: "Assign role or project", reset: "Reset password", view: "Employee details"}[mode];
+  const accountType = roles.some(r => r.code === role) ? role : "";
+  const headquarters = choices.units.find(u => u.unit_type === "headquarters");
+  const postingUnit = choices.units.find(u => u.id === Number(posting));
+  const sseDivision = accountType === "sse" && postingUnit?.unit_type === "division" ? Number(posting) : null;
+  const divisionProjects = choices.projects.filter(p => p.division === Number(posting));
+  const assignedCodes = (person?.assignments ?? []).flatMap(a => a.is_active && a.project ? [a.project.project_code] : []);
+  const currentFunctional = person?.functional_manager ? Number(person.functional_manager) : null;
+
+  React.useEffect(() => {
+    if (accountType === "cste" && headquarters && posting !== String(headquarters.id)) {
+      setPosting(String(headquarters.id));
+      setSection("");
+    }
+  }, [accountType, headquarters, posting]);
+
+  const deputies = useQuery({
+    queryKey: ["admin", "deputies", sseDivision],
+    queryFn: () => api.get<{count: number; results: Employee[]}>("/users/", {query: {role: "deputy_cste", division: sseDivision ?? undefined}}),
+    enabled: sseDivision !== null,
+  });
+  const deputyOptions = (deputies.data?.results ?? []).filter(d => sseDivision === null || Number(d.unit) === sseDivision);
 
   async function save(action: string, body: object) {
     if (busy) return;
@@ -57,20 +79,48 @@ function AccountPanel({ editor, choices, roles, close }: {
     }
   }
 
+  function changeRole(next: string) {
+    setRole(next);
+    setProjects([]);
+    if (next !== "cste" && postingUnit?.unit_type === "headquarters") {
+      setPosting("");
+      setSection("");
+    }
+  }
+
+  function buildAssignment(values: FormData) {
+    if (!assigning || !accountType) return undefined;
+    const start_date = values.get("start") || undefined;
+    const end_date = values.get("end") || null;
+    const replace = person ? values.has("replace") : true;
+    if (accountType === "cste") {
+      return {role: "cste", scope_type: "zone", unit: headquarters?.id ?? Number(posting), start_date, end_date, replace};
+    }
+    const unit = Number(posting);
+    if (accountType === "deputy_cste") {
+      return {role: "deputy_cste", scope_type: "division", unit, start_date, end_date, replace};
+    }
+    return {role: "sse", scope_type: "assigned_records", unit, projects: [...projects], start_date, end_date, replace};
+  }
+
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const id = (name: string) => Number(values.get(name)) || null;
     if (mode === "reset") return void save("reset-password", {password: values.get("password")});
-    const assignment = {role, scope_type: scope, unit: Number(scope === "section" ? section : posting),
-      project: id("project"), start_date: values.get("start") || undefined, end_date: values.get("end") || null,
-      replace: values.has("replace")};
-    if ((moving || assignment.replace) && !window.confirm("End all prior assignments and replace access immediately?")) return;
-    if (mode === "assign") return void save("assignments", assignment);
+    if (assigning && !accountType) { setError("Choose an account type."); return; }
+    if (assigning && accountType === "sse" && projects.length === 0) { setError("Select at least one assigned project."); return; }
+    const assignment = buildAssignment(values);
+    if (person && (moving || assignment?.replace) && !window.confirm("End all prior assignments and replace access immediately?")) return;
+    if (mode === "assign") {
+      if (!assignment) return;
+      return void save("assignments", assignment);
+    }
     void save(mode, {
       display_name: values.get("display_name"), employee_code: values.get("employee_code"),
       email: values.get("email"), designation: id("designation"), unit: Number(posting), section: Number(section) || null,
-      admin_manager: id("admin_manager"), functional_manager: id("functional_manager"),
+      admin_manager: id("admin_manager"),
+      functional_manager: accountType === "sse" ? (functional ? Number(functional) : null) : id("functional_manager"),
       assignment: assigning ? assignment : undefined,
       ...(!person && {username: values.get("username"), password: values.get("password"), is_active: values.has("active")}),
     });
@@ -101,6 +151,12 @@ function AccountPanel({ editor, choices, roles, close }: {
         }}>Revoke</Button>}
       </div>)}
     </> : <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {assigning && <Field label="Account type" htmlFor="role" required>
+        <select required id="role" className={select} value={role} onChange={e => changeRole(e.target.value)}>
+          {!roles.some(r => r.code === role) && <option value="">Choose account type</option>}
+          {roles.map(r => <option key={r.code} value={r.code}>{r.name}</option>)}
+        </select>
+      </Field>}
       {(mode === "create" || mode === "edit") && <>
         <Field label="Employee ID" htmlFor="emp-code"><TextInput id="emp-code" name="employee_code" required defaultValue={person?.employee_code} /></Field>
         <Field label="Full name" htmlFor="emp-name"><TextInput id="emp-name" name="display_name" required defaultValue={person?.display_name} /></Field>
@@ -108,29 +164,76 @@ function AccountPanel({ editor, choices, roles, close }: {
         <Field label="Designation" htmlFor="designation"><select className={select} id="designation" name="designation" required defaultValue={person?.designation ?? ""}>
           <option value="">Choose designation</option>{choices.designations.map(d => <option value={d.id} key={d.id}>{d.name}</option>)}
         </select></Field>
-        {(["admin_manager", "functional_manager"] as const).map(name => <Field key={name} label={name.replace("_", " ").replace(/^./, c => c.toUpperCase())} htmlFor={name}>
-          <select className={select} id={name} name={name} defaultValue={person?.[name] ?? ""}><option value="">Unassigned</option>
+        <Field label="Admin Manager" htmlFor="admin_manager">
+          <select className={select} id="admin_manager" name="admin_manager" defaultValue={person?.admin_manager ?? ""}><option value="">Unassigned</option>
             {choices.managers.filter(m => m.id !== person?.id).map(m => <option key={m.id} value={m.id}>{m.display_name}</option>)}
-          </select></Field>)}
+          </select>
+        </Field>
+        {accountType === "sse" ? (
+          <Field label="Responsible Deputy CSTE" htmlFor="functional_manager" hint="Daily progress is reported to this officer.">
+            <select className={select} id="functional_manager" name="functional_manager" value={functional} onChange={e => setFunctional(e.target.value)}>
+              <option value="">Unassigned</option>
+              {deputyOptions.map(d => <option key={d.id} value={d.id}>{d.display_name}</option>)}
+              {currentFunctional !== null && !deputyOptions.some(d => d.id === currentFunctional) && (
+                <option value={currentFunctional}>{person?.functional_manager_name || "Current officer"}</option>
+              )}
+            </select>
+          </Field>
+        ) : (
+          <Field label="Functional Manager" htmlFor="functional_manager">
+            <select className={select} id="functional_manager" name="functional_manager" defaultValue={person?.functional_manager ?? ""}><option value="">Unassigned</option>
+              {choices.managers.filter(m => m.id !== person?.id).map(m => <option key={m.id} value={m.id}>{m.display_name}</option>)}
+            </select>
+          </Field>
+        )}
       </>}
       {mode !== "reset" && <>
-        <Field label="Headquarters / division" htmlFor="posting"><select required className={select} id="posting" value={posting} onChange={e => {setPosting(e.target.value); setSection("");}}>
-          <option value="">Choose posting</option>{choices.units.filter(u => ["headquarters", "division"].includes(u.unit_type)).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-        </select></Field>
-        <Field label="Section" htmlFor="section"><select className={select} id="section" value={section} required={scope === "section"} onChange={e => setSection(e.target.value)}>
+        {accountType === "cste" ? (
+          <Field label="Posting">
+            <p className="flex h-10 items-center rounded-md border border-border-strong bg-[#f4f6f8] px-3 text-[13.5px] text-muted-foreground">
+              Headquarters · zone-wide access
+            </p>
+          </Field>
+        ) : accountType ? (
+          <Field label="Division" htmlFor="posting" required>
+            <select required className={select} id="posting" value={posting} onChange={e => {setPosting(e.target.value); setSection(""); setProjects([]); setFunctional("");}}>
+              <option value="">Choose division</option>{choices.units.filter(u => u.unit_type === "division").map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          </Field>
+        ) : (
+          <Field label="Headquarters / division" htmlFor="posting" required>
+            <select required className={select} id="posting" value={posting} onChange={e => {setPosting(e.target.value); setSection("");}}>
+              <option value="">Choose posting</option>{choices.units.filter(u => ["headquarters", "division"].includes(u.unit_type)).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          </Field>
+        )}
+        <Field label="Section" htmlFor="section"><select className={select} id="section" value={section} onChange={e => setSection(e.target.value)}>
           <option value="">Unassigned</option>{choices.units.filter(u => u.unit_type === "section" && u.parent === Number(posting)).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
         </select></Field>
       </>}
+      {mode === "edit" && !assigning && accountType === "sse" && (
+        <Field label="Assigned projects" className="sm:col-span-2 xl:col-span-3">
+          <p className="text-[13px] text-muted-foreground">{assignedCodes.length ? assignedCodes.join(" · ") : "—"}</p>
+        </Field>
+      )}
       {assigning && <>
-        <Field label="Application role" htmlFor="role"><select required id="role" className={select} value={role} onChange={e => {setRole(e.target.value); setScope("");}}>
-          <option value="">Choose role</option>{roles.map(r => <option key={r.code} value={r.code}>{r.name}</option>)}
-        </select></Field>
-        <Field label="Data scope" htmlFor="scope"><select required id="scope" className={select} value={scope} onChange={e => setScope(e.target.value)}>
-          <option value="">Choose scope</option>{roles.find(r => r.code === role)?.scopes.map(s => <option key={s}>{s}</option>)}
-        </select></Field>
-        {scope === "project" && <Field label="Authorized project" htmlFor="project"><select required id="project" name="project" className={select}>
-          <option value="">Choose project</option>{choices.projects.filter(p => p.division === Number(posting)).map(p => <option key={p.id} value={p.id}>{p.project_code} — {p.project_name}</option>)}
-        </select></Field>}
+        {accountType === "sse" && <Field label="Assigned projects" required className="sm:col-span-2 xl:col-span-3" hint="Select at least one project in the division.">
+          <div className="max-h-44 overflow-y-auto rounded-md border border-border-strong bg-white p-1.5">
+            {divisionProjects.length === 0 ? (
+              <p className="px-2 py-1.5 text-[12.5px] text-muted-foreground">No projects in this division yet.</p>
+            ) : divisionProjects.map(p => (
+              <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-[13px] text-foreground transition-colors duration-150 hover:bg-[#f8fafc]">
+                <input
+                  type="checkbox"
+                  className="size-3.5 accent-primary"
+                  checked={projects.includes(p.id)}
+                  onChange={() => setProjects(prev => prev.includes(p.id) ? prev.filter(x => x !== p.id) : [...prev, p.id])}
+                />
+                <span>{p.project_code} — {p.project_name}</span>
+              </label>
+            ))}
+          </div>
+        </Field>}
         <Field label="Effective date (default today)" htmlFor="start"><TextInput type="date" id="start" name="start" /></Field>
         <Field label="End date (optional)" htmlFor="end"><TextInput type="date" id="end" name="end" /></Field>
         {mode === "assign" && <label className="text-[13px]"><input type="checkbox" name="replace" /> Replace all existing assignments</label>}

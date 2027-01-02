@@ -20,7 +20,7 @@ Base URL: `http://127.0.0.1:8000/api/v1`
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/health/` | `{status, service, database, demo_mode}`; no portfolio figures |
-| GET | `/settings/options/` | controlled vocabularies, units, roles, demo flags |
+| GET | `/settings/options/` | controlled vocabularies, units, the three active roles, demo flags |
 
 ## Authentication — `/auth/`
 
@@ -40,15 +40,15 @@ All IDs below refer to employee profiles. The portal does not expose password ha
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/users/` | `search`, `unit`, `designation`, `role`, `status`, `page`; 20 per page, `{count, results}` |
-| POST | `/users/` | `employee_code`, `display_name`, `username`, `password`, `designation`, `unit`, `assignment`; optional email, phone, section, admin_manager, functional_manager, is_active |
+| GET | `/users/` | `search`, `unit`, `designation`, `role`, `status`, `page`; 20 per page, `{count, results}`. Zone authority sees all profiles; holders of `users.view` with a divisional scope see only their division subtree |
+| POST | `/users/` | zone authority only; `employee_code`, `display_name`, `username`, `password`, `designation`, `unit`, `assignment`; optional email, phone, section, admin_manager, functional_manager, is_active |
 | GET | `/users/choices/` | assignment reference labels and administration counts |
 | GET/PATCH | `/users/<id>/` | details including assignment history; posting changes require a replacement `assignment` |
-| POST | `/users/<id>/assignments/` | role code, scope_type, unit ID, project ID for project scope, optional start_date/end_date, replace flag |
+| POST | `/users/<id>/assignments/` | role code, scope_type, unit ID, project ID for project scope, optional start_date/end_date, replace flag. Without zone authority only role `sse` inside the caller's own division is accepted; a last-CSTE guard refuses lockout |
 | POST | `/users/<id>/revoke/` | `assignment_id` |
 | POST | `/users/<id>/activate/`, `/users/<id>/deactivate/` | update account status |
 | POST | `/users/<id>/reset-password/` | `password` (temporary); first-login change required |
-| GET | `/roles/` | granted codes, available scopes and assigned employee counts |
+| GET | `/roles/` | **the three active roles** (`cste`, `deputy_cste`, `sse`): granted permission codes, available scopes and assigned employee counts. Legacy roles are inactive and excluded |
 
 ## Organisation — `/organisation/`
 
@@ -76,11 +76,11 @@ All IDs below refer to employee profiles. The portal does not expose password ha
 
 | Method | Path | Query params | Notes |
 | --- | --- | --- | --- |
-| GET | `/dashboard/headquarters/` | `division`, `category`, `status`, `search` | totals, report submission status for yesterday, division-wise rows |
-| GET | `/dashboard/me/`, `/dashboard/pending-actions/` | — | resolved destination and scoped workflow counts |
-| GET | `/divisions/` | — | scoped rows; `division_count` excludes HQ |
+| GET | `/dashboard/headquarters/` | `division`, `category`, `status`, `search` | totals, report submission status for yesterday, division-wise rows; `metrics.pending_verification` counts submitted reports awaiting Deputy verification. Each division row also carries `deputy_cste`, `sse_count` and `pending_reports` |
+| GET | `/dashboard/me/`, `/dashboard/pending-actions/` | — | resolved destination and scoped workflow counts; `awaiting_verification` = submitted reports the caller may verify, excluding the caller's own (Deputy CSTE sidebar pill) |
+| GET | `/divisions/` | — | scoped rows; `division_count` excludes HQ; each row carries `deputy_cste`, `sse_count`, `pending_reports` |
 | GET | `/divisions/<id>/` | — | division detail |
-| GET | `/divisions/<id>/dashboard/` | `category`, `status` | divisional dashboard |
+| GET | `/divisions/<id>/dashboard/` | `category`, `status` | divisional dashboard: `deputy_cste`, `sse_list`, `pending_review` (submitted reports, oldest submission first, first 20), `returned_count`, `assigned_sse` on each project row, `metrics.pending_verification`, `recent_reports` **verified only** (`reviewed`/`approved`) |
 | GET | `/monitoring/deadlines/` | `division`, `category`, `delay_status` (`all`/`overdue`/`upcoming`/`missing`) | overdue projects, upcoming targets, missing target dates, overdue activities |
 | GET | `/monitoring/manpower/` | `division`, `days` (default 14) | daily trend + per-project deployments |
 | GET | `/monitoring/history/` | `project`, `entity_type`, `limit` (default 50) | audit permission required |
@@ -88,18 +88,23 @@ All IDs below refer to employee profiles. The portal does not expose password ha
 
 ## Daily progress — `/reports/daily/`
 
+Workflow: **draft → (submit) → Pending review → (verify) Verified** or
+**(return) Returned for correction**. There is **no approval stage**. Display
+labels: `draft` = Draft, `submitted` = Pending review, `reviewed`/`approved` =
+Verified (`approved` is historical only), `returned` = Returned for correction.
+
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/reports/daily/` | list (paginated). Filters: `division`, `project`, `status`, `date_from`, `date_to`, `search`, `limit` |
-| GET | `/reports/daily/prepare/` | `?project=&date=` → entry sheet payload: either the existing report or a blank sheet with per-activity opening / before-today / entered / cumulative / remaining / completion % |
+| GET | `/reports/daily/` | list (paginated). Filters: `division`, `project`, `status`, `date_from`, `date_to`, `search`, `limit` (≤ 500, default 100), plus `mine=1` (own reports), `queue=drafts` (own editable), `queue=review` (submitted reports the caller may verify, excluding their own). `status=verified` matches `reviewed` **or** `approved`; any other `status` matches the stored value exactly. Each row carries `status_label` |
+| GET | `/reports/daily/prepare/` | `?project=&date=` → entry sheet payload: either the existing report or a blank sheet with per-activity opening / `previously_completed` (verified) / `pending_quantity` (submitted, unverified) / entered / cumulative / remaining / completion % |
 | GET | `/reports/daily/<id>/` | full report with entries and computed stats |
 | POST | `/reports/daily/` | create draft: `{project, reporting_date, entries:[{activity_id, quantity_completed, manpower, remarks}], ...}` |
 | PATCH | `/reports/daily/<id>/` | update draft/returned report (upserts and deletes entries atomically) |
-| POST | `/reports/daily/<id>/submit/` | draft/returned → submitted |
-| POST | `/reports/daily/<id>/review/` | submitted → reviewed (HQ/reviewer roles) |
-| POST | `/reports/daily/<id>/return/` | submitted or reviewed → returned for correction; `remark` required |
-| POST | `/reports/daily/<id>/reopen/` | reviewed → draft; `remark` required |
-| POST | `/reports/daily/<id>/approve/` | reviewed → approved (locked) |
+| POST | `/reports/daily/<id>/submit/` | draft/returned → submitted; creator only, ≥1 entered quantity required |
+| POST | `/reports/daily/<id>/review/` | submitted → reviewed (**Verified**, final); `dpr.verify`; never the author |
+| POST | `/reports/daily/<id>/return/` | submitted → returned; `dpr.return`; `remark` required (1–400 chars); never the author |
+| POST | `/reports/daily/<id>/reopen/` | **always 400** `invalid_transition` — "This workflow has no approval stage; verified reports are final." |
+| POST | `/reports/daily/<id>/approve/` | **always 400** `invalid_transition` — same detail (historical endpoint, retained for compatibility) |
 
 Validation: quantities ≥ 0, no duplicate activity rows, activity must belong
 to the project, **over-completion blocked unless
@@ -125,7 +130,7 @@ confirm. Full detail (workbook layout, issue codes, corrections payload):
 | GET | `/reports/excel/` | import history (`?limit=` ≤ 200): own uploads + scoped batches |
 | GET | `/reports/excel/<id>/` | live preview, or `{batch, reports, readonly:true}` after import/cancel |
 | PATCH | `/reports/excel/<id>/` | corrections payload (rows, days, conflicts, agency, manpower) → re-validated preview |
-| POST | `/reports/excel/<id>/confirm/` | `{initialize_opening?, allow_over_completion?, submit?}` → creates draft reports; idempotent |
+| POST | `/reports/excel/<id>/confirm/` | `{initialize_opening?, allow_over_completion?, submit?}` → creates draft reports; with `submit: true` the created reports go straight to status `submitted` (Deputy CSTE review queue — **no automatic verification**); idempotent. Requires `excel_import.confirm` plus report-create rights for the project; `initialize_opening` additionally requires `excel_import.initialize_opening_balance` (held by Deputy CSTE, not SSE) |
 | DELETE | `/reports/excel/<id>/` | cancel a batch that was never confirmed (owner only) |
 
 Errors: `404 project_not_found` for out-of-jurisdiction projects (indistinguishable
@@ -134,4 +139,6 @@ stays blocked while error-level issues remain.
 
 ## Roles and scope
 
-See [Role matrix](ROLE_MATRIX.md) and [Access control](ACCESS_CONTROL.md).
+Three active roles — `cste` (zone), `deputy_cste` (division), `sse`
+(assigned records). See [Three-tier workflow](THREE_TIER_WORKFLOW.md),
+[Role matrix](ROLE_MATRIX.md) and [Access control](ACCESS_CONTROL.md).

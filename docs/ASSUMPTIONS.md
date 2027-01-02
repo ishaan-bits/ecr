@@ -20,16 +20,19 @@ demonstration prototype.
      are registered as additional templates rather than guessed.
 2. **All identities are synthetic.** No real officer names, employee codes
    or contractor contacts are stored. Demo accounts use obvious
-   `*.demo` usernames.
+   `demo.*` usernames.
 3. **Hierarchy** — zone → headquarters → five divisions (Danapur, Dhanbad,
    Sonpur, Samastipur, DDU) with HQ as the parent of divisions, per the
    brief. Deeper units (sections/sites) are modelled but only lightly seeded.
 
 ## Progress methodology
 
-4. **Contributing statuses:** only `submitted`, `reviewed` and `approved` daily reports
-   count toward progress. Drafts and returned-for-correction reports are
-   excluded (a returned report must be resubmitted).
+4. **Verified-progress policy:** official totals count only `reviewed` and
+   `approved` daily reports (`VERIFIED_STATUSES`). Drafts, returned reports
+   and submissions awaiting verification (`submitted`) are excluded from
+   dashboards, weekly figures, exports and `latest_report_date`. `submitted`
+   is added only for operational previews (`REPORTED_STATUSES`): over-completion
+   validation, Excel reconciliation/opening, report expectation and manpower.
 5. **Opening balance:** `opening_completed` is work completed before digital
    reporting. It is applied from `opening_reference_date` onward (from that
    date, opening + reports-after = cumulative). Entries dated before the
@@ -65,8 +68,8 @@ demonstration prototype.
 
 14. **Organisation:** the specified ECR structure has Hajipur HQ and five divisions. The reporting lines and all employee records are illustrative.
 15. **Authentication:** `DEMO_MODE` grants no access. Employees need an active session and assignment.
-16. **Delegation:** the nine software roles and scopes in [ROLE_MATRIX.md](ROLE_MATRIX.md) are demonstration policy pending internal confirmation.
-17. **Review:** verification and approval are separate, server-enforced actions. The chain and correction policy require departmental approval.
+16. **Three-tier roles:** the CSTE / Deputy CSTE / SSE arrangement, its scopes (`zone` / `division` / `assigned_records`), the verification chain and the absence of an approval stage are **stakeholder-defined application requirements for this system, not a claim about official Indian Railways organisational policy.** The role contents in [ROLE_MATRIX.md](ROLE_MATRIX.md) are demonstration policy pending internal confirmation; the nine earlier roles are deactivated by `accounts.0007_three_tier_roles` and retained only for history (see [Role migration](ROLE_MIGRATION.md)).
+17. **Review:** submit, verify and return are separate, server-enforced actions (`dpr.submit`, `dpr.verify`, `dpr.return`); authors can never verify or return their own submission, return requires a 1–400 character remark, and verification is final — the historical `approve`/`reopen` endpoints always return 400. The chain and correction policy require departmental confirmation.
 18. **Every create/update/transition writes an audit entry** (Activity
     History), with actor, action and a human-readable summary.
 

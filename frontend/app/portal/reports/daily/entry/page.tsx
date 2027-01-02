@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileSpreadsheet, Save } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
-import type { DailyReportPayload, Option, Project } from "@/lib/api/types";
+import type { DailyReportPayload, DailyReportRow, Option, Project } from "@/lib/api/types";
 import { useDivisions } from "@/lib/hooks";
 import { formatDate, formatNumber } from "@/lib/format";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -33,11 +33,16 @@ interface EditableRow {
   total_quantity: number;
   opening_completed: number;
   previously_completed: number;
+  pending_quantity: number;
   target_date: string | null;
   quantity: string;
   manpower: string;
   remarks: string;
 }
+
+/** prepare payload rows carry the verified baseline plus submitted-but-unverified quantity. */
+type PreparedRow = DailyReportRow & { pending_quantity?: number };
+type PreparedPayload = Omit<DailyReportPayload, "rows"> & { rows: PreparedRow[] };
 
 interface OverCompletionItem {
   activity_id: number;
@@ -54,7 +59,7 @@ function todayIso(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-function payloadToRows(payload: DailyReportPayload): EditableRow[] {
+function payloadToRows(payload: PreparedPayload): EditableRow[] {
   return payload.rows.map((row) => ({
     activity_id: row.activity_id,
     activity_code: row.activity_code,
@@ -63,6 +68,7 @@ function payloadToRows(payload: DailyReportPayload): EditableRow[] {
     total_quantity: row.total_quantity,
     opening_completed: row.opening_completed,
     previously_completed: row.previously_completed,
+    pending_quantity: row.pending_quantity ?? 0,
     target_date: row.target_date,
     quantity: row.entered_quantity === null || row.entered_quantity === undefined ? "" : String(row.entered_quantity),
     manpower: row.manpower === null || row.manpower === undefined ? "" : String(row.manpower),
@@ -184,7 +190,7 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["daily-entry", projectId, date],
     queryFn: () =>
-      api.get<DailyReportPayload>("/reports/daily/prepare/", { query: { project: projectId, date } }),
+      api.get<PreparedPayload>("/reports/daily/prepare/", { query: { project: projectId, date } }),
   });
 
   const [rows, setRows] = React.useState<EditableRow[]>([]);
@@ -303,18 +309,19 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
   });
 
   const transitionMutation = useMutation({
-    mutationFn: (target: "review" | "return" | "approve") =>
-      api.post<DailyReportPayload>(`/reports/daily/${reportId}/${target}/`, {remark}),
+    mutationFn: (target: "review" | "return") =>
+      api.post<DailyReportPayload>(
+        `/reports/daily/${reportId}/${target}/`,
+        target === "return" ? { remark } : undefined,
+      ),
     onSuccess: (payload) => {
       setReportStatus(payload.report?.status ?? null);
       setRows(payloadToRows(payload));
       setFormError(null);
       setNotice(
         payload.report?.status === "reviewed"
-          ? "Report verified."
-          : payload.report?.status === "returned"
-            ? "Report returned for correction."
-            : "Report approved.",
+          ? "Verified — this report is now included in headquarters monitoring."
+          : "Report returned for correction.",
       );
       void queryClient.invalidateQueries();
     },
@@ -411,7 +418,12 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
             Reviewer remark: {data.report.reviewer_remark}
           </p>
         ) : null}
-        {!editable && reportStatus ? (
+        {canReturn ? (
+          <p className="mt-3 rounded-md border border-[#cfdff0] bg-[#eff6fc] px-3 py-2 text-[12.5px] text-[#245f93]">
+            Reviewer view — this report is awaiting verification. Check the entries, then verify it
+            or return it for correction.
+          </p>
+        ) : !editable && reportStatus ? (
           <p className="mt-3 rounded-md border border-[#cfdff0] bg-[#eff6fc] px-3 py-2 text-[12.5px] text-[#245f93]">
             This report is <span className="font-medium">{reportStatus}</span> and read-only.
             {reportStatus === "submitted"
@@ -571,7 +583,17 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                       <td className="px-3 py-2 align-top text-muted-foreground">{row.unit_symbol}</td>
                       <td className="px-3 py-2 text-right align-top num">{formatNumber(row.total_quantity)}</td>
                       <td className="px-3 py-2 text-right align-top num text-muted-foreground">{formatNumber(row.opening_completed)}</td>
-                      <td className="px-3 py-2 text-right align-top num text-muted-foreground">{formatNumber(row.previously_completed)}</td>
+                      <td className="px-3 py-2 text-right align-top num text-muted-foreground">
+                        {formatNumber(row.previously_completed)}
+                        {row.pending_quantity > 0 ? (
+                          <div
+                            className="num text-[11.5px] text-[#996515]"
+                            title="Submitted, awaiting verification"
+                          >
+                            +{row.pending_quantity} pending
+                          </div>
+                        ) : null}
+                      </td>
                       <td className="px-3 py-2 align-top">
                         <input
                           type="number"
@@ -666,6 +688,13 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                   type="button"
                   disabled={busy}
                   onClick={() => {
+                    if (
+                      !window.confirm(
+                        "Submit this report to your Deputy CSTE for review?",
+                      )
+                    ) {
+                      return;
+                    }
                     setFormError(null);
                     setPendingAction("submit");
                     saveMutation.mutate({ allowOver: false, nextStatus: "submit" });
@@ -683,15 +712,6 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
               onClick={() => transitionMutation.mutate("review")}
             >
               Verify report
-            </Button>
-          ) : null}
-          {reportStatus === "reviewed" && !own && can("dpr.approve") ? (
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={() => transitionMutation.mutate("approve")}
-            >
-              Approve report
             </Button>
           ) : null}
         </div>

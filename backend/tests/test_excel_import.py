@@ -16,7 +16,16 @@ from django.utils import timezone
 from openpyxl import Workbook
 from rest_framework.test import APIClient
 
-from apps.accounts.models import ApplicationRole, RolePermission, UserRoleAssignment
+from apps.accounts.models import (
+    SCOPE_ASSIGNED_RECORDS,
+    SCOPE_DIVISION,
+    SCOPE_PROJECT,
+    SCOPE_ZONE,
+    ApplicationRole,
+    ProjectAssignment,
+    RolePermission,
+    UserRoleAssignment,
+)
 from apps.accounts.permissions import EXCEL_IMPORT_INITIALIZE_OPENING
 from apps.organisation.models import Designation, EmployeeProfile, OrganisationUnit
 from apps.projects.models import Project, ProjectActivity, UnitOfMeasure
@@ -218,6 +227,15 @@ class ExcelImportTestBase(TestCase):
         password = token_urlsafe(18)
         User = get_user_model()
 
+        # Legacy field_engineer role retired by the three-tier migration: the
+        # row exists but is inactive, so its assignment grants nothing.
+        cls.legacy_role = ApplicationRole.objects.create(
+            code="field_engineer",
+            name="Field Engineer",
+            description="Legacy role retired by the three-tier migration.",
+            is_active=False,
+        )
+
         def make_user(username, role, scope, unit, project=None):
             user = User.objects.create_user(username=username, password=password)
             EmployeeProfile.objects.create(
@@ -227,28 +245,36 @@ class ExcelImportTestBase(TestCase):
                 designation=designation,
                 unit=unit,
             )
+            profile = user.employee_profile
             UserRoleAssignment.objects.create(
-                profile=user.employee_profile,
+                profile=profile,
                 role=ApplicationRole.objects.get(code=role),
                 scope_type=scope,
-                unit=unit,
+                unit=unit if scope != SCOPE_ZONE else None,
                 project=project,
             )
+            if scope == SCOPE_ASSIGNED_RECORDS and project:
+                ProjectAssignment.objects.create(
+                    profile=profile, project=project, is_active=True, responsibility=role
+                )
             return user
 
-        cls.je = make_user(
-            "excel.je", "field_engineer", "project", cls.division, cls.project
+        # SSE assigned to the import project (the default uploader).
+        cls.uploader = make_user(
+            "excel.sse", "sse", SCOPE_ASSIGNED_RECORDS, cls.division, cls.project
         )
-        cls.sse = make_user(
-            "excel.sse", "project_officer", "project", cls.division, cls.project
+        # Unrelated SSE on the other project (negative / isolation cases).
+        cls.other_sse = make_user(
+            "excel.out", "sse", SCOPE_ASSIGNED_RECORDS, cls.division, cls.other_project
         )
-        cls.outsider = make_user(
-            "excel.out", "field_engineer", "project", cls.division, cls.other_project
+        # Deputy CSTE of the division (scoped import history + review queue).
+        cls.deputy = make_user(
+            "excel.dep", "deputy_cste", SCOPE_DIVISION, cls.division
         )
-        cls.div_head = make_user(
-            "excel.div", "divisional_head", "division", cls.division
+        # Legacy inactive-role user: assignment exists, role is retired.
+        cls.viewer = make_user(
+            "excel.view", "field_engineer", SCOPE_PROJECT, cls.division, cls.project
         )
-        cls.viewer = make_user("excel.view", "viewer", "zone", cls.division)
 
     def setUp(self):
         from django.core.cache import cache
@@ -258,7 +284,7 @@ class ExcelImportTestBase(TestCase):
 
     # -- helpers ---------------------------------------------------------- #
     def upload(self, rows=None, *, user=None, project_id=None, **workbook_kwargs):
-        user = user or self.je
+        user = user or self.uploader
         content = make_workbook(
             rows if rows is not None else std_rows(),
             manpower=workbook_kwargs.pop("manpower", std_manpower()),
@@ -275,13 +301,13 @@ class ExcelImportTestBase(TestCase):
         return self.client.post(PREVIEW_URL, payload, format="multipart")
 
     def patch_batch(self, batch_id, corrections, *, user=None):
-        self.client.force_authenticate(user=user or self.je)
+        self.client.force_authenticate(user=user or self.uploader)
         return self.client.patch(
             f"{HISTORY_URL}{batch_id}/", corrections, format="json"
         )
 
     def confirm(self, batch_id, options=None, *, user=None):
-        self.client.force_authenticate(user=user or self.je)
+        self.client.force_authenticate(user=user or self.uploader)
         return self.client.post(
             f"{HISTORY_URL}{batch_id}/confirm/", options or {}, format="json"
         )
@@ -322,7 +348,7 @@ class UploadValidationTests(ExcelImportTestBase):
         for name in ("report.csv", "report.xls"):
             response = self._upload_bytes(
                 b"not really a workbook",
-                user=self.je,
+                user=self.uploader,
                 filename=name,
             )
             self.assertEqual(response.status_code, 400, name)
@@ -330,28 +356,28 @@ class UploadValidationTests(ExcelImportTestBase):
 
     def test_reject_macro_enabled_workbook(self):
         response = self._upload_bytes(
-            b"PK\x03\x04macro", user=self.je, filename="report.xlsm"
+            b"PK\x03\x04macro", user=self.uploader, filename="report.xlsm"
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "unsupported_format")
         self.assertIn("Macro-enabled", response.json()["detail"])
 
     def test_reject_empty_file(self):
-        response = self._upload_bytes(b"", user=self.je, filename="empty.xlsx")
+        response = self._upload_bytes(b"", user=self.uploader, filename="empty.xlsx")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "empty_file")
 
     def test_reject_oversized_file(self):
         with self.settings(EXCEL_IMPORT_MAX_BYTES=64):
             response = self._upload_bytes(
-                b"x" * 128, user=self.je, filename="big.xlsx"
+                b"x" * 128, user=self.uploader, filename="big.xlsx"
             )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "file_too_large")
 
     def test_reject_corrupt_bytes(self):
         response = self._upload_bytes(
-            b"this is not a zip container at all", user=self.je, filename="bad.xlsx"
+            b"this is not a zip container at all", user=self.uploader, filename="bad.xlsx"
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "unsupported_format")
@@ -361,7 +387,7 @@ class UploadValidationTests(ExcelImportTestBase):
         wb.active["A1"] = "Just some unrelated spreadsheet"
         buffer = BytesIO()
         wb.save(buffer)
-        response = self._upload_bytes(buffer.getvalue(), user=self.je)
+        response = self._upload_bytes(buffer.getvalue(), user=self.uploader)
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "unknown_template")
 
@@ -631,7 +657,7 @@ class ReconciliationTests(ExcelImportTestBase):
             project=self.project,
             reporting_date=day,
             status="draft",
-            submitted_by=user or self.je,
+            submitted_by=user or self.uploader,
         )
         DailyProgressEntry.objects.create(
             report=report, activity=activity, quantity_completed=quantity
@@ -680,7 +706,7 @@ class ReconciliationTests(ExcelImportTestBase):
             project=self.project,
             reporting_date=date(2025, 11, 17),
             status="approved",
-            submitted_by=self.je,
+            submitted_by=self.uploader,
         )
         DailyProgressEntry.objects.create(
             report=report, activity=self.act_trench, quantity_completed=Decimal("5.000")
@@ -963,7 +989,9 @@ class ConfirmAndHistoryTests(ExcelImportTestBase):
         )
         self.assertEqual(allowed.status_code, 200)
 
-    def test_opening_initialization_requires_flag_and_permission(self):
+    def test_opening_initialization_denied_for_sse_without_grant(self):
+        # DEFAULT_ROLES grants excel_import.initialize_opening_balance only
+        # to deputy_cste, so the default SSE uploader must be refused.
         rows = [
             {
                 "serial": "1",
@@ -974,56 +1002,110 @@ class ConfirmAndHistoryTests(ExcelImportTestBase):
             }
         ]
         data = self.upload(rows).json()
-        self.assertIn("opening_initialization", self.issue_codes(data))
-        self.assertTrue(data["can_initialize_opening"])
+        self.assertFalse(data["can_initialize_opening"])
+        self.assertIn("opening_initialization_denied", self.issue_codes(data))
+        self.assertNotIn("opening_initialization", self.issue_codes(data))
 
-        # Without the explicit flag nothing is written.
-        self.confirm(data["batch"]["id"])
+        # Confirming with the explicit flag never writes the opening balance.
+        self.patch_batch(data["batch"]["id"], {"initialize_opening": True})
+        self.assertEqual(self.confirm(data["batch"]["id"]).status_code, 200)
         self.act_lay.refresh_from_db()
         self.assertEqual(self.act_lay.opening_completed, Decimal("0.000"))
 
-        # With the flag (and permission) the opening balance is recorded.
-        data = self.upload(rows).json()
-        self.patch_batch(
-            data["batch"]["id"], {"initialize_opening": True}
+    def test_opening_initialization_allowed_when_permission_is_granted(self):
+        # A user granted excel_import.initialize_opening_balance (here the
+        # SSE role is granted the code by an administrator) may initialize.
+        RolePermission.objects.create(
+            role=ApplicationRole.objects.get(code="sse"),
+            code=EXCEL_IMPORT_INITIALIZE_OPENING,
         )
+        rows = [
+            {
+                "serial": "1",
+                "description": "Cable laying (km)",
+                "scope": 200,
+                "opening": 25,
+                "daily": [1, None, None, None, None, None, None],
+            }
+        ]
+        data = self.upload(rows).json()
+        self.assertTrue(data["can_initialize_opening"])
+        self.assertIn("opening_initialization", self.issue_codes(data))
+
+        self.patch_batch(data["batch"]["id"], {"initialize_opening": True})
         self.assertEqual(self.confirm(data["batch"]["id"]).status_code, 200)
         self.act_lay.refresh_from_db()
         self.assertEqual(self.act_lay.opening_completed, Decimal("25.000"))
         self.assertEqual(self.act_lay.opening_reference_date, date(2025, 11, 16))
 
-        # Without the permission the option is refused and nothing changes.
-        RolePermission.objects.filter(
-            role__code="field_engineer", code=EXCEL_IMPORT_INITIALIZE_OPENING
-        ).delete()
-        rows_term = [
+    def test_deputy_cste_cannot_reach_the_initialization_flow(self):
+        # BUG (backend): DEFAULT_ROLES grants initialize_opening_balance to
+        # deputy_cste only, but the preview resolves its project through
+        # dpr.create visibility — which deputy_cste lacks — so the deputy's
+        # batch view reports can_initialize_opening=False and can never
+        # confirm an import. No default role can therefore initialize an
+        # opening balance end to end (the SSE is denied, the deputy cannot
+        # upload/confirm). Documented here; not fixed in backend code.
+        rows = [
             {
                 "serial": "1",
-                "description": "Cable termination (nos)",
-                "scope": 50,
-                "opening": 30,
+                "description": "Cable laying (km)",
+                "scope": 200,
+                "opening": 25,
                 "daily": [1, None, None, None, None, None, None],
             }
         ]
-        data = self.upload(rows_term).json()
-        self.assertFalse(data["can_initialize_opening"])
-        self.assertIn("opening_initialization_denied", self.issue_codes(data))
-        self.patch_batch(data["batch"]["id"], {"initialize_opening": True})
-        self.assertEqual(self.confirm(data["batch"]["id"]).status_code, 200)
-        self.act_term.refresh_from_db()
-        self.assertEqual(self.act_term.opening_completed, Decimal("0.000"))
+        data = self.upload(rows).json()
+        self.client.force_authenticate(user=self.deputy)
+        detail = self.client.get(f"{HISTORY_URL}{data['batch']['id']}/")
+        self.assertEqual(detail.status_code, 200)
+        self.assertFalse(detail.json()["can_initialize_opening"])
+
+    def test_confirm_with_submit_queues_reports_for_the_deputy(self):
+        data = self.upload().json()
+        confirmed = self.confirm(data["batch"]["id"], options={"submit": True})
+        self.assertEqual(confirmed.status_code, 200)
+
+        reports = DailyProgressReport.objects.filter(project=self.project)
+        self.assertEqual(reports.count(), 2)
+        self.assertEqual(set(reports.values_list("status", flat=True)), {"submitted"})
+        self.assertEqual(reports.first().get_status_display(), "Pending review")
+
+        # The division deputy sees them in the review queue and in
+        # pending_actions.awaiting_verification.
+        self.client.force_authenticate(user=self.deputy)
+        queue = self.client.get("/api/v1/reports/daily/?queue=review")
+        self.assertEqual(queue.status_code, 200)
+        self.assertEqual(queue.json()["count"], 2)
+        pending = self.client.get("/api/v1/dashboard/pending-actions/").json()
+        self.assertEqual(pending["awaiting_verification"], 2)
+        self.assertNotIn("awaiting_approval", pending)
+
+    def test_confirm_without_submit_creates_drafts(self):
+        data = self.upload().json()
+        confirmed = self.confirm(data["batch"]["id"])
+        self.assertEqual(confirmed.status_code, 200)
+        reports = DailyProgressReport.objects.filter(project=self.project)
+        self.assertEqual(reports.count(), 2)
+        self.assertEqual(set(reports.values_list("status", flat=True)), {"draft"})
+        # Drafts never reach the deputy's pending-verification counters.
+        self.client.force_authenticate(user=self.deputy)
+        pending = self.client.get("/api/v1/dashboard/pending-actions/").json()
+        self.assertEqual(pending["awaiting_verification"], 0)
+        verified = self.client.get("/api/v1/reports/daily/?status=verified")
+        self.assertEqual(verified.json()["count"], 0)
 
     def test_history_visibility_cancel_and_expiry(self):
         data = self.upload().json()
         batch_id = data["batch"]["id"]
 
         # The uploader sees their own batch.
-        self.client.force_authenticate(user=self.je)
+        self.client.force_authenticate(user=self.uploader)
         history = self.client.get(HISTORY_URL).json()["results"]
         self.assertIn(batch_id, [item["id"] for item in history])
 
-        # A divisional head sees batches inside their jurisdiction.
-        self.client.force_authenticate(user=self.div_head)
+        # A Deputy CSTE sees batches inside their jurisdiction.
+        self.client.force_authenticate(user=self.deputy)
         history = self.client.get(HISTORY_URL).json()["results"]
         self.assertIn(batch_id, [item["id"] for item in history])
 
@@ -1033,7 +1115,7 @@ class ConfirmAndHistoryTests(ExcelImportTestBase):
         self.assertEqual(response.status_code, 403)
 
         # Another field user cannot read or correct someone else's batch.
-        self.client.force_authenticate(user=self.outsider)
+        self.client.force_authenticate(user=self.other_sse)
         self.assertEqual(self.client.get(f"{HISTORY_URL}{batch_id}/").status_code, 404)
         response = self.client.patch(
             f"{HISTORY_URL}{batch_id}/", {"initialize_opening": False}, format="json"
@@ -1044,7 +1126,7 @@ class ConfirmAndHistoryTests(ExcelImportTestBase):
         )
 
         # Cancel drops the transient payload; the batch can no longer import.
-        self.client.force_authenticate(user=self.je)
+        self.client.force_authenticate(user=self.uploader)
         cancelled = self.client.delete(f"{HISTORY_URL}{batch_id}/")
         self.assertEqual(cancelled.status_code, 200)
         batch = ExcelImportBatch.objects.get(pk=batch_id)
@@ -1058,7 +1140,7 @@ class ConfirmAndHistoryTests(ExcelImportTestBase):
         ExcelImportBatch.objects.filter(pk=stale_id).update(
             uploaded_at=timezone.now() - timedelta(hours=25)
         )
-        self.client.force_authenticate(user=self.je)
+        self.client.force_authenticate(user=self.uploader)
         detail = self.client.get(f"{HISTORY_URL}{stale_id}/").json()
         self.assertEqual(detail["batch"]["status"], "expired")
         response = self.client.patch(

@@ -2,12 +2,12 @@
 
 The department fills a Daily/Weekly Progress workbook in Excel. This feature
 lets an authorised officer upload the `.xlsx` file, review everything the
-system extracted, fix problems on screen, and confirm — draft daily reports
-are then created for the selected dates. Nothing is written until the final
-confirm step.
+system extracted, fix problems on screen, and confirm — daily reports are then
+created for the selected dates, either as drafts or straight into the Deputy
+CSTE's review queue. Nothing is written until the final confirm step.
 
-The flow lives at **`/portal/reports/excel`** (Reporting → *Upload Excel*,
-also linked from My Workspace and project detail).
+The flow lives at **`/portal/reports/excel`** (Reports module → *Upload Excel*,
+also linked from My Workspace, the daily entry sheet and project detail).
 
 ## Flow
 
@@ -17,13 +17,21 @@ also linked from My Workspace and project detail).
 2. **Review** — the extracted period, project, rows, quantities, manpower and
    every issue are shown. Correct rows inline (scope, opening, D1–D7 values,
    remarks, activity match, duplicate decisions); changes save automatically
-   via `PATCH`. Resolve blocking issues until *Confirm import* enables.
-3. **Resolve** — pick the reporting days to import (only days with values are
-   offered), choose how duplicates/conflicts are treated, optionally tick
-   *Initialize opening balances* for activities that have none yet.
-4. **Confirm** — draft daily reports are created for the selected dates,
-   linked back to the batch, and the batch becomes read-only history.
-   Repeating confirm returns the stored result (idempotent).
+   via `PATCH`. Resolve blocking issues, pick the reporting days to import
+   (only days with values are offered), choose how duplicates/conflicts are
+   treated, and — where permitted — tick *Initialize opening balances* for
+   activities that have none yet.
+3. **Confirm** — two actions, both sending the same payload with a different
+   `submit` flag:
+   - **Save as drafts** (`{submit: false}`) — one draft `DailyProgressReport`
+     per selected date; the SSE submits them later from *My reports*.
+   - **Submit for review** (`{submit: true}`) — the reports are created
+     directly in status `submitted` (**Pending review**) and land in the
+     Deputy CSTE's review queue. **There is no automatic verification**; a
+     Deputy must still verify or return each one.
+
+   Confirm is idempotent — repeating it returns the stored result — and the
+   batch becomes read-only history.
 
 *Cancelling* (`DELETE`) drops a batch that was never confirmed; uploaded rows
 are discarded and nothing is written.
@@ -56,7 +64,7 @@ results are read as cached values; formulas are never evaluated.
 | GET | `/` | import history for the caller (`?limit=`, max 200): own uploads, plus scoped batches when the caller has `excel_import.view_scoped_history` |
 | GET | `/​<id>/` | live preview payload, or `{batch, reports, readonly: true}` once imported/cancelled |
 | PATCH | `/​<id>/` | corrections object (below) → re-validated **full preview**; sets status back to `awaiting_review` |
-| POST | `/​<id>/confirm/` | `{initialize_opening?, allow_over_completion?, submit?, corrections?}` → commits; **200** with created reports |
+| POST | `/​<id>/confirm/` | `{initialize_opening?, allow_over_completion?, submit?, corrections?}` → commits; **200** with created reports. `submit: true` creates them as `submitted` (Deputy CSTE queue); `false`/omitted creates drafts |
 | DELETE | `/​<id>/` | cancel a batch that was never confirmed (owner only) |
 
 Errors follow the API convention: `{error, detail, fields?}`. An
@@ -96,22 +104,24 @@ summaries are never trusted.
 
 ## Permissions
 
-Seeded per role (`accounts.0005` / `0006`); enforced in the service layer so
-every entry point sees the same rules.
+Enforced in the service layer so every entry point sees the same rules. The
+codes are granted by the three active roles (`accounts.0007`):
 
-| Code | Grants |
-| --- | --- |
-| `excel_import.upload` | upload a workbook, own history |
-| `excel_import.preview` | read/patch review batches |
-| `excel_import.confirm` | commit the import (also requires `dpr.create` in the project) |
-| `excel_import.initialize_opening_balance` | set opening balances at import |
-| `excel_import.view_own_history` | list own batches |
-| `excel_import.view_scoped_history` | list batches for visible projects |
+| Code | Grants | Held by |
+| --- | --- | --- |
+| `excel_import.upload` | upload a workbook | SSE |
+| `excel_import.preview` | read/patch review batches | SSE |
+| `excel_import.confirm` | commit the import | SSE |
+| `excel_import.view_own_history` | list own batches | SSE |
+| `excel_import.initialize_opening_balance` | set opening balances at import | Deputy CSTE |
+| `excel_import.view_scoped_history` | list batches for visible projects | CSTE, Deputy CSTE |
 
-Granted to `project_officer`, `data_entry_operator` and `field_engineer`
-(upload/preview/confirm/own history); divisional/HQ roles get scoped history.
 Jurisdiction is evaluated per project — a workbook matching a project outside
-the caller's scope behaves as not found.
+the caller's scope behaves as not found (404 `project_not_found`), the same
+response as a missing batch, so scope is never leaked. An SSE therefore sees
+upload → review → confirm only for assigned projects, and never the
+*Initialize opening balances* option; CSTE and Deputy CSTE use the history list
+for monitoring.
 
 ## Validation
 
@@ -143,12 +153,16 @@ remains; warnings are shown but do not block.
 
 ## Data written on confirm
 
-- One `DailyProgressReport` (draft) per selected date × project, with
-  `DailyProgressEntry` rows for included, mapped activities.
+- One `DailyProgressReport` per selected date × project — `draft` after
+  **Save as drafts**, `submitted` (Pending review) after **Submit for review** —
+  with `DailyProgressEntry` rows for included, mapped activities.
 - Quantities: `opening + Σ(days)` respects the workbook; blanks stay null.
 - Manpower categories and agency fields are recorded when present.
 - With `initialize_opening`: activities without an opening balance receive
   the workbook's opening cumulative (permission required).
+- Reports created with `submit: true` are stamped `submitted_by` /
+  `submitted_at` and immediately visible in the Deputy CSTE review queue; they
+  still require an explicit verify or return.
 - The batch stores `linked_report_ids`, counts, and an audit entry; status →
   `imported`, payload (raw extract) is dropped.
 
@@ -158,7 +172,7 @@ remains; warnings are shown but do not block.
   nothing is stored on disk.
 - Uploads are capped at 3 MB / 4 MB request body; previews expire after
   `EXCEL_IMPORT_PREVIEW_TTL_HOURS` (24) and are marked expired on read.
-- Approved/finalised reports are never overwritten; existing draft reports
+- Verified/finalised reports are never overwritten; existing draft reports
   for a date are handled through conflict resolution, not clobbered.
 - Registered templates live in `apps/reporting/imports/templates/`; a new
   departmental format is added by registering a module exposing

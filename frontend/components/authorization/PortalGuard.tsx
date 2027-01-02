@@ -14,6 +14,7 @@ const routes: Record<string, string[]> = {
   "admin/roles": ["roles.view"], "admin/settings": ["settings.manage"],
   administration: ["users.view", "settings.manage"], "my-workspace": ["dpr.view", "projects.view"],
   "reports/excel": ["excel_import.upload", "excel_import.view_own_history", "excel_import.view_scoped_history"],
+  reports: ["dpr.view"], team: ["users.view"],
 };
 
 /**

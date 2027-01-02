@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.core.progress import (
     CONTRIBUTING_STATUSES,
+    REPORTED_STATUSES,
     activity_stats_batch,
     indicative_progress_from_stats,
     project_indicative_progress_batch,
@@ -83,7 +84,7 @@ def build_project_bundle(projects: Iterable[Project]) -> dict:
     return bundle
 
 
-def _metrics(projects: list, bundle: dict, reports_pending: dict) -> dict:
+def _metrics(projects: list, bundle: dict, reports_pending: dict, pending_verification: int = 0) -> dict:
     total = len(projects)
     active = sum(1 for p in projects if p.status == "in_progress")
     completed = sum(1 for p in projects if p.status == "completed")
@@ -100,7 +101,17 @@ def _metrics(projects: list, bundle: dict, reports_pending: dict) -> dict:
         "reports_expected": reports_pending["expected"],
         "reports_submitted": reports_pending["submitted"],
         "reports_pending": reports_pending["pending"],
+        "pending_verification": pending_verification,
     }
+
+
+def _pending_verification_count(projects: list) -> int:
+    """Submitted reports awaiting Deputy CSTE verification (scope-limited)."""
+    if not projects:
+        return 0
+    return DailyProgressReport.objects.filter(
+        project_id__in=[p.pk for p in projects], status="submitted"
+    ).count()
 
 
 def _report_expectation(projects: list, scope_divisions: Optional[list], as_of: Optional[date] = None) -> dict:
@@ -120,7 +131,7 @@ def _report_expectation(projects: list, scope_divisions: Optional[list], as_of: 
         DailyProgressReport.objects.filter(
             project_id__in=active_ids,
             reporting_date=expected_date,
-            status__in=CONTRIBUTING_STATUSES,
+            status__in=REPORTED_STATUSES,
         ).values_list("project_id", flat=True)
     )
     expected = len(active_ids)
@@ -133,7 +144,90 @@ def _report_expectation(projects: list, scope_divisions: Optional[list], as_of: 
     }
 
 
+def _division_staff(division_ids: list) -> dict:
+    """Active Deputy CSTE name and SSE count per division."""
+    from apps.accounts.models import UserRoleAssignment
+
+    out = {i: {"deputy_cste": None, "sse_count": 0} for i in division_ids}
+    if not division_ids:
+        return out
+    grants = UserRoleAssignment.objects.filter(
+        is_active=True,
+        role__is_active=True,
+        role__code__in=("deputy_cste", "sse"),
+        unit_id__in=division_ids,
+        profile__is_active=True,
+        profile__user__is_active=True,
+    ).select_related("profile")
+    for grant in grants:
+        if grant.role.code == "deputy_cste":
+            if out[grant.unit_id]["deputy_cste"] is None:
+                out[grant.unit_id]["deputy_cste"] = grant.profile.display_name
+        else:
+            out[grant.unit_id]["sse_count"] += 1
+    return out
+
+
+def _pending_by_division(division_ids: list) -> dict:
+    """Reports awaiting review (status=submitted) per division."""
+    if not division_ids:
+        return {}
+    rows = (
+        DailyProgressReport.objects.filter(
+            status="submitted", project__division_id__in=division_ids
+        )
+        .values("project__division_id")
+        .annotate(n=Count("id"))
+    )
+    return {r["project__division_id"]: r["n"] for r in rows}
+
+
+def _assigned_sse_map(projects: list) -> dict:
+    """{project_id: [SSE display names]} from active project assignments."""
+    from apps.accounts.models import ProjectAssignment
+
+    if not projects:
+        return {}
+    rows = ProjectAssignment.objects.filter(
+        is_active=True,
+        project_id__in=[p.pk for p in projects],
+        profile__role_assignments__role__code="sse",
+        profile__role_assignments__is_active=True,
+        profile__is_active=True,
+    ).values_list("project_id", "profile__display_name")
+    out: dict = {}
+    for project_id, name in rows:
+        names = out.setdefault(project_id, [])
+        if name not in names:
+            names.append(name)
+    return out
+
+
+def _division_sse_list(division_id: int) -> list:
+    from apps.accounts.models import UserRoleAssignment
+
+    grants = UserRoleAssignment.objects.filter(
+        is_active=True,
+        role__is_active=True,
+        role__code="sse",
+        unit_id=division_id,
+        profile__is_active=True,
+        profile__user__is_active=True,
+    ).select_related("profile")
+    return [
+        {
+            "id": g.profile_id,
+            "display_name": g.profile.display_name,
+            "employee_code": g.profile.employee_code,
+        }
+        for g in grants
+    ]
+
+
 def _division_rows(projects: list, bundle: dict, divisions: list) -> list:
+    division_ids = [d.id for d in divisions]
+    staff = _division_staff(division_ids)
+    pending = _pending_by_division(division_ids)
     rows = []
     for division in divisions:
         scoped = [p for p in projects if p.division_id == division.id]
@@ -163,6 +257,9 @@ def _division_rows(projects: list, bundle: dict, divisions: list) -> list:
                 "delayed_projects": sum(1 for p in scoped if bundle["overdue_map"].get(p.id)),
                 "indicative_progress": indicative,
                 "latest_report_date": max(latest_dates).isoformat() if latest_dates else None,
+                "deputy_cste": staff[division.id]["deputy_cste"],
+                "sse_count": staff[division.id]["sse_count"],
+                "pending_reports": pending.get(division.id, 0),
             }
         )
     return rows
@@ -237,11 +334,14 @@ def _upcoming_deadlines(projects: list, bundle: dict, days: int = 45, limit: int
     return rows[:limit]
 
 
-def _recent_reports(projects, limit: int = 8) -> list:
+def _recent_reports(projects, limit: int = 8, statuses=None) -> list:
     qs = DailyProgressReport.objects.select_related(
         "project", "project__division", "submitted_by", "contractor"
     ).order_by("-reporting_date", "-updated_at")
-    qs = qs.filter(project_id__in=[p.pk for p in projects]).prefetch_related('entries')
+    qs = qs.filter(project_id__in=[p.pk for p in projects])
+    if statuses:
+        qs = qs.filter(status__in=statuses)
+    qs = qs.prefetch_related('entries')
     rows = []
     for report in qs[:limit]:
         rows.append(
@@ -282,7 +382,10 @@ def headquarters_dashboard(params: dict) -> dict:
 
     return {
         "generated_at": timezone.now().isoformat(),
-        "metrics": _metrics(projects, bundle, expectation),
+        "metrics": _metrics(
+            projects, bundle, expectation,
+            pending_verification=_pending_verification_count(projects),
+        ),
         "report_expectation": expectation,
         "divisions": _division_rows(projects, bundle, divisions if not division_ids else [d for d in divisions if d.id in set(division_ids)]),
         "status_distribution": _status_distribution(projects),
@@ -320,6 +423,44 @@ def division_dashboard(division, params: dict) -> dict:
     today = timezone.localdate()
     upcoming = _upcoming_deadlines(projects, bundle, days=60, limit=10)
 
+    project_ids = [p.pk for p in projects]
+    # Oldest submission first so reviewers clear the backlog FIFO.
+    pending_qs = (
+        DailyProgressReport.objects.filter(project_id__in=project_ids, status="submitted")
+        .select_related("project", "submitted_by", "submitted_by__employee_profile")
+        .order_by("submitted_at", "reporting_date")
+    )
+
+    def _submitter_name(user):
+        if user is None:
+            return None
+        profile = getattr(user, "employee_profile", None)
+        return profile.display_name if profile else user.get_username()
+
+    pending_review = [
+        {
+            "id": r.id,
+            "project_id": r.project_id,
+            "project_code": r.project.project_code,
+            "project_name": r.project.project_name,
+            "submitted_by": _submitter_name(r.submitted_by),
+            "reporting_date": r.reporting_date.isoformat(),
+            "submitted_at": r.submitted_at.isoformat() if r.submitted_at else None,
+            "status": r.status,
+            "status_label": r.get_status_display(),
+        }
+        for r in pending_qs[:20]
+    ]
+    returned_count = DailyProgressReport.objects.filter(
+        project_id__in=project_ids, status="returned"
+    ).count()
+    staff = _division_staff([division.id])[division.id]
+    sse_map = _assigned_sse_map(projects)
+
+    project_rows = [_project_row(p, bundle) for p in sorted(projects, key=lambda x: x.project_code)]
+    for row in project_rows:
+        row["assigned_sse"] = sse_map.get(row["id"], [])
+
     return {
         "generated_at": timezone.now().isoformat(),
         "division": {
@@ -328,14 +469,21 @@ def division_dashboard(division, params: dict) -> dict:
             "code": division.code,
             "description": division.description,
         },
-        "metrics": _metrics(projects, bundle, expectation),
+        "deputy_cste": staff["deputy_cste"],
+        "sse_list": _division_sse_list(division.id),
+        "pending_review": pending_review,
+        "returned_count": returned_count,
+        "metrics": _metrics(
+            projects, bundle, expectation,
+            pending_verification=len(pending_review),
+        ),
         "report_expectation": expectation,
         "status_distribution": _status_distribution(projects),
         "indicative_progress": _float(indicative_progress_from_stats(_activity_stats_for_projects(projects))),
-        "projects": [
-            _project_row(p, bundle) for p in sorted(projects, key=lambda x: x.project_code)
-        ],
-        "recent_reports": _recent_reports(projects, limit=8),
+        "projects": project_rows,
+        "recent_reports": _recent_reports(
+            projects, limit=8, statuses=("reviewed", "approved")
+        ),
         "upcoming_deadlines": upcoming,
         "delayed_activities": delayed_activities,
         "manpower_summary": _manpower_for_projects(projects),
@@ -421,7 +569,7 @@ def _manpower_for_projects(projects: list) -> dict:
     rows = (
         DailyProgressEntry.objects.filter(
             report__project_id__in=[p.id for p in projects],
-            report__status__in=CONTRIBUTING_STATUSES,
+            report__status__in=REPORTED_STATUSES,
             manpower__isnull=False,
         )
         .values("report__reporting_date")

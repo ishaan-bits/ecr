@@ -14,7 +14,7 @@ from apps.accounts.permissions import (
     AUDIT_VIEW, DPR_VIEW, MANPOWER_VIEW, ACTIVITIES_VIEW,
 )
 from apps.core.progress import (
-    CONTRIBUTING_STATUSES,
+    REPORTED_STATUSES,
     activity_stats_batch,
     dates_between,
     week_bounds,
@@ -377,7 +377,7 @@ def manpower(request):
     rows = (
         DailyProgressEntry.objects.filter(
             report__project_id__in=[p.id for p in projects],
-            report__status__in=CONTRIBUTING_STATUSES,
+            report__status__in=REPORTED_STATUSES,
             report__reporting_date__gte=since,
             manpower__isnull=False,
         )
@@ -512,7 +512,7 @@ def dashboard_me(request):
 @api_view(["GET"])
 def pending_actions(request):
     """Counts of workflow items awaiting the signed-in user's action."""
-    from apps.accounts.permissions import DPR_APPROVE, DPR_SUBMIT, DPR_VERIFY
+    from apps.accounts.permissions import DPR_SUBMIT, DPR_VERIFY
 
     profile = access.profile_of(request.user)
     user = request.user
@@ -530,10 +530,6 @@ def pending_actions(request):
         DPR_VERIFY,
         base.filter(status="submitted").exclude(submitted_by=user),
     )
-    awaiting_approval = _count_for(
-        DPR_APPROVE,
-        base.filter(status="reviewed").exclude(submitted_by=user),
-    )
     projects = list(_scoped_projects(request))
     expectation = services._report_expectation(projects, None)
     todays_status = dict(base.filter(reporting_date=timezone.localdate()).values_list('project_id', 'status'))
@@ -545,7 +541,6 @@ def pending_actions(request):
             'expectation': expectation,
             "to_submit": to_submit,
             "awaiting_verification": awaiting_verification,
-            "awaiting_approval": awaiting_approval,
-            "total": to_submit + awaiting_verification + awaiting_approval,
+            "total": to_submit + awaiting_verification,
         }
     )

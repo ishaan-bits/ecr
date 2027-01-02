@@ -21,6 +21,12 @@ from .views import _assignment_payload
 
 User = get_user_model()
 ALLOWED_SCOPES = {
+    # Active three-tier departmental roles.
+    'cste': ['zone'],
+    'deputy_cste': ['division'],
+    'sse': ['assigned_records'],
+    # Legacy entries retained only so historical assignments stay valid and
+    # editable; these roles are deactivated by accounts.0007.
     'system_admin': ['zone'], 'hq_executive': ['zone'], 'hq_officer': ['zone', 'division', 'project'],
     'divisional_head': ['division', 'project'], 'divisional_officer': ['division', 'section', 'project'],
     'project_officer': ['project', 'section'], 'field_engineer': ['project', 'section'],
@@ -32,8 +38,9 @@ PROFILES = EmployeeProfile.objects.filter(user__isnull=False).select_related(
 
 
 def authorize(request, code=p.USERS_VIEW):
+    """Zone-wide administration authority (CSTE; legacy zone admins)."""
     profile = access.profile_of(request.user)
-    if not any(a.role.code == 'system_admin' and a.scope_type == 'zone'
+    if not any(a.scope_type == 'zone'
                for a in access.assignments_granting(profile, code)):
         raise PermissionDenied('Administrator authority required.')
 
@@ -74,12 +81,16 @@ class AssignmentInput(serializers.Serializer):
     scope_type = serializers.CharField()
     unit = serializers.PrimaryKeyRelatedField(queryset=OrganisationUnit.objects.filter(is_active=True))
     project = serializers.PrimaryKeyRelatedField(queryset=Project.objects.all(), required=False, allow_null=True)
+    projects = serializers.PrimaryKeyRelatedField(
+        queryset=Project.objects.all(), many=True, required=False
+    )
     start_date = serializers.DateField(default=timezone.localdate)
     end_date = serializers.DateField(required=False, allow_null=True)
     replace = serializers.BooleanField(default=False)
 
     def validate(self, attrs):
         scope, unit, project = attrs['scope_type'], attrs['unit'], attrs.get('project')
+        projects = attrs.get('projects') or []
         if scope not in ALLOWED_SCOPES.get(attrs['role'].code, []):
             raise ValidationError('Scope is not permitted for this role.')
         if scope == 'zone' and unit.unit_type != 'headquarters':
@@ -88,6 +99,12 @@ class AssignmentInput(serializers.Serializer):
             raise ValidationError('System administration requires a permanent assignment.')
         if scope in ('section', 'division') and unit.unit_type != scope:
             raise ValidationError('Choose a matching unit for the selected scope.')
+        if scope == 'assigned_records':
+            if unit.unit_type != 'division':
+                raise ValidationError('SSE assignments require a division.')
+            for pj in projects:
+                if pj.division_id != unit.pk:
+                    raise ValidationError('Assigned projects must belong to the division.')
         if scope == 'project':
             if not project or project.division_id != unit.pk:
                 raise ValidationError('Select a project in the assigned division.')
@@ -143,11 +160,67 @@ class CreateInput(EmployeeInput):
         return value
 
 
+def _is_zone_admin(profile, code=p.ROLES_ASSIGN):
+    return any(a.scope_type == 'zone'
+               for a in access.assignments_granting(profile, code))
+
+
+def _last_cste_guard(employee, new_role_code):
+    """Refuse actions that would leave the department without a CSTE."""
+    had_cste = employee.role_assignments.filter(
+        role__code='cste', role__is_active=True, is_active=True
+    ).exists()
+    if not had_cste or new_role_code == 'cste':
+        return
+    others = UserRoleAssignment.objects.filter(
+        role__code='cste', role__is_active=True, is_active=True, profile__is_active=True,
+        profile__user__is_active=True,
+    ).exclude(profile=employee)
+    if not others.exists():
+        raise ValidationError('Keep at least one active CSTE account.')
+
+
 def assign(request, employee, attrs, *, primary=False):
-    authorize(request, p.ROLES_ASSIGN)
+    profile = access.profile_of(request.user)
+    projects = attrs.pop('projects', None) or []
+    zone_admin = _is_zone_admin(profile, p.ROLES_ASSIGN)
+    if not zone_admin:
+        # Deputy CSTE: assign SSEs inside their own division only.
+        deputy_ok = (
+            attrs['role'].code == 'sse'
+            and any(
+                a.scope_type == 'division' and a.unit_id == attrs['unit'].pk
+                for a in access.assignments_granting(profile, p.ROLES_ASSIGN)
+            )
+        )
+        if not deputy_ok:
+            raise PermissionDenied('Assignment authority required.')
     if attrs['role'].code == 'system_admin':
         authorize(request, p.PERMISSIONS_MANAGE)
+    _last_cste_guard(employee, attrs['role'].code)
     replace = attrs.pop('replace') or primary
+
+    # Merge project links into an existing SSE grant instead of duplicating it.
+    if (
+        not replace
+        and attrs['scope_type'] == 'assigned_records'
+        and projects
+    ):
+        existing = employee.role_assignments.filter(
+            role=attrs['role'], unit=attrs['unit'], scope_type='assigned_records',
+            is_active=True,
+        ).exclude(end_date__lt=timezone.localdate()).first()
+        if existing is not None:
+            for pj in projects:
+                ProjectAssignment.objects.update_or_create(
+                    profile=employee, project=pj,
+                    defaults={'assigned_by': request.user, 'is_active': True,
+                              'responsibility': attrs['role'].name,
+                              'start_date': existing.start_date, 'end_date': existing.end_date},
+                )
+                audit(request, employee, 'project_assigned', pj.project_code)
+            return
+
     if replace:
         if attrs['unit'] != (employee.section if attrs['scope_type'] == 'section' else employee.unit):
             raise ValidationError('Primary assignment must match the employee posting.')
@@ -167,6 +240,12 @@ def assign(request, employee, attrs, *, primary=False):
             'start_date': grant.start_date, 'end_date': grant.end_date,
         })
         audit(request, employee, 'project_assigned', grant.project.project_code)
+    for pj in projects:
+        ProjectAssignment.objects.update_or_create(profile=employee, project=pj, defaults={
+            'assigned_by': request.user, 'is_active': True, 'responsibility': grant.role.name,
+            'start_date': grant.start_date, 'end_date': grant.end_date,
+        })
+        audit(request, employee, 'project_assigned', pj.project_code)
     audit(request, employee, 'role_assigned', f'{grant.role} · {grant.unit} · {grant.scope_type} · #{grant.pk}')
 
 
@@ -175,11 +254,31 @@ def validated(serializer):
     return serializer.validated_data
 
 
+def _division_directory_qs(profile):
+    """Employees visible to a division-scoped directory grant (My team)."""
+    division_ids = [
+        a.unit_id for a in access.assignments_granting(profile, p.USERS_VIEW)
+        if a.scope_type == 'division'
+    ]
+    if not division_ids:
+        raise PermissionDenied('Directory authority required.')
+    from apps.accounts.access import unit_ids
+
+    visible = set()
+    for division_id in division_ids:
+        unit = OrganisationUnit.objects.get(pk=division_id)
+        visible |= unit_ids(unit)
+    return PROFILES.filter(unit_id__in=visible)
+
+
 @api_view(['GET', 'POST'])
 @transaction.atomic
 def users(request):
-    authorize(request)
+    profile = access.profile_of(request.user)
+    zone_admin = _is_zone_admin(profile, p.USERS_VIEW)
     if request.method == 'POST':
+        if not zone_admin:
+            raise PermissionDenied('Administrator authority required.')
         authorize(request, p.USERS_CREATE)
         attrs = validated(CreateInput(data=request.data))
         assignment = attrs.pop('assignment')
@@ -193,7 +292,10 @@ def users(request):
         assign(request, employee, assignment, primary=True)
         return Response(employee_data(employee), status=201)
     params = request.query_params
-    qs = PROFILES.all()
+    if zone_admin:
+        qs = PROFILES.all()
+    else:
+        qs = _division_directory_qs(profile)
     if params.get('search'):
         text = params['search'].strip()
         qs = qs.filter(Q(display_name__icontains=text) | Q(employee_code__icontains=text) | Q(user__username__icontains=text))
@@ -243,12 +345,19 @@ def employee_detail(request, pk):
 @api_view(['POST'])
 @transaction.atomic
 def employee_action(request, pk, action):
-    authorize(request)
     employee = get_object_or_404(PROFILES, pk=pk)
-    writable(request, employee)
+    if action != 'assignments':
+        # 'assignments' authority is evaluated inside assign() so Deputy
+        # CSTE can link SSEs within their division.
+        authorize(request)
+        writable(request, employee)
+    else:
+        writable(request, employee)
     user = employee.user
     if action in ('activate', 'deactivate'):
         authorize(request, p.USERS_DEACTIVATE)
+        if action == 'deactivate':
+            _last_cste_guard(employee, None)  # block deactivating the last CSTE
         user.is_active = employee.is_active = action == 'activate'
         user.save(update_fields=['is_active'])
         employee.save(update_fields=['is_active', 'updated_at'])

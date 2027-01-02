@@ -30,6 +30,7 @@ from django.utils import timezone
 from apps.accounts.models import (
     ApplicationRole,
     ProjectAssignment,
+    SCOPE_ASSIGNED_RECORDS,
     SCOPE_DIVISION,
     SCOPE_PROJECT,
     SCOPE_ZONE,
@@ -44,110 +45,177 @@ ABS_PROJECT_CODE = "ECR-SEE-ABS-001"
 DHN_PROJECT_CODE = "ECR-DHN-OFC-003"
 
 # username, display name, designation abbreviation ("" = none), role code,
-# unit code, scope type, project code (project scope only), responsibility
+# unit code, scope type, project code(s) (comma-separated for SSEs),
+# responsibility
+#
+# Three-tier demonstration set: 1 CSTE + 5 Deputy CSTE + 10 SSE = 16.
+# SSEs carry scope "assigned_records" with one or more project links; at
+# least one Sonpur SSE holds the ABS demonstration project.
 DEMO_ACCOUNTS = [
+    # --- Headquarters -----------------------------------------------------
     (
-        "demo.pcste",
-        "PCSTE (Demo)",
-        "PCSTE",
-        "hq_executive",
+        "demo.cste",
+        "CSTE (Demo)",
+        "CSTE",
+        "cste",
         "ECR-HQ",
         SCOPE_ZONE,
         None,
         "",
     ),
+    # --- Deputy CSTE, one per division -----------------------------------
     (
-        "demo.hq",
-        "Dy. CSTE (Demo)",
+        "demo.dycste.dnr",
+        "Dy. CSTE - Danapur (Demo)",
         "Dy. CSTE",
-        "hq_officer",
-        "ECR-HQ",
-        SCOPE_ZONE,
-        None,
-        "",
-    ),
-    (
-        "demo.srdste.see",
-        "Sr. DSTE - Sonpur (Demo)",
-        "Sr. DSTE",
-        "divisional_head",
-        "SEE",
-        SCOPE_DIVISION,
-        None,
-        "",
-    ),
-    (
-        "demo.srdste.dnr",
-        "Sr. DSTE - Danapur (Demo)",
-        "Sr. DSTE",
-        "divisional_head",
+        "deputy_cste",
         "DNR",
         SCOPE_DIVISION,
         None,
         "",
     ),
     (
-        "demo.dste.see",
-        "DSTE - Sonpur (Demo)",
-        "DSTE",
-        "divisional_officer",
-        "SEE",
-        SCOPE_DIVISION,
-        None,
-        "",
-    ),
-    (
-        "demo.sse.see",
-        "SSE - Sonpur ABS (Demo)",
-        "SSE",
-        "project_officer",
-        "SEE",
-        SCOPE_PROJECT,
-        ABS_PROJECT_CODE,
-        "Section Supervisor",
-    ),
-    (
-        "demo.je.see",
-        "JE - Sonpur ABS (Demo)",
-        "JE",
-        "field_engineer",
-        "SEE",
-        SCOPE_PROJECT,
-        ABS_PROJECT_CODE,
-        "Field Engineer",
-    ),
-    (
-        "demo.je.dhn",
-        "JE - Dhanbad OFC (Demo)",
-        "JE",
-        "field_engineer",
+        "demo.dycste.dhn",
+        "Dy. CSTE - Dhanbad (Demo)",
+        "Dy. CSTE",
+        "deputy_cste",
         "DHN",
-        SCOPE_PROJECT,
-        DHN_PROJECT_CODE,
-        "Field Engineer",
+        SCOPE_DIVISION,
+        None,
+        "",
     ),
     (
-        "demo.viewer",
-        "Demonstration Viewer (Demo)",
-        "",
-        "viewer",
+        "demo.dycste.see",
+        "Dy. CSTE - Sonpur (Demo)",
+        "Dy. CSTE",
+        "deputy_cste",
         "SEE",
         SCOPE_DIVISION,
         None,
         "",
     ),
     (
-        "demo.admin",
-        "System Administrator (Demo)",
-        "ADMIN",
-        "system_admin",
-        "ECR-HQ",
-        SCOPE_ZONE,
+        "demo.dycste.spj",
+        "Dy. CSTE - Samastipur (Demo)",
+        "Dy. CSTE",
+        "deputy_cste",
+        "SPJ",
+        SCOPE_DIVISION,
         None,
+        "",
+    ),
+    (
+        "demo.dycste.ddu",
+        "Dy. CSTE - DDU (Demo)",
+        "Dy. CSTE",
+        "deputy_cste",
+        "DDU",
+        SCOPE_DIVISION,
+        None,
+        "",
+    ),
+    # --- SSEs, two per division ------------------------------------------
+    (
+        "demo.sse.dnr.01",
+        "SSE - Danapur 01 (Demo)",
+        "SSE",
+        "sse",
+        "DNR",
+        SCOPE_ASSIGNED_RECORDS,
+        "ECR-DNR-ABS-014,ECR-DNR-EI-007",
+        "",
+    ),
+    (
+        "demo.sse.dnr.02",
+        "SSE - Danapur 02 (Demo)",
+        "SSE",
+        "sse",
+        "DNR",
+        SCOPE_ASSIGNED_RECORDS,
+        "ECR-DNR-TEL-010,ECR-DNR-ABS-014",
+        "",
+    ),
+    (
+        "demo.sse.dhn.01",
+        "SSE - Dhanbad 01 (Demo)",
+        "SSE",
+        "sse",
+        "DHN",
+        SCOPE_ASSIGNED_RECORDS,
+        "ECR-DHN-OFC-003,ECR-DHN-MAINT-015",
+        "",
+    ),
+    (
+        "demo.sse.dhn.02",
+        "SSE - Dhanbad 02 (Demo)",
+        "SSE",
+        "sse",
+        "DHN",
+        SCOPE_ASSIGNED_RECORDS,
+        "ECR-DHN-KVC-002",
+        "",
+    ),
+    (
+        "demo.sse.see.01",
+        "SSE - Sonpur 01 (Demo)",
+        "SSE",
+        "sse",
+        "SEE",
+        SCOPE_ASSIGNED_RECORDS,
+        "ECR-SEE-ABS-001,ECR-SEE-SUP-013",
+        "",
+    ),
+    (
+        "demo.sse.see.02",
+        "SSE - Sonpur 02 (Demo)",
+        "SSE",
+        "sse",
+        "SEE",
+        SCOPE_ASSIGNED_RECORDS,
+        "ECR-SEE-TEL-009,ECR-SEE-ABS-001",
+        "",
+    ),
+    (
+        "demo.sse.spj.01",
+        "SSE - Samastipur 01 (Demo)",
+        "SSE",
+        "sse",
+        "SPJ",
+        SCOPE_ASSIGNED_RECORDS,
+        "ECR-SPJ-SUP-005,ECR-SPJ-ABS-011",
+        "",
+    ),
+    (
+        "demo.sse.spj.02",
+        "SSE - Samastipur 02 (Demo)",
+        "SSE",
+        "sse",
+        "SPJ",
+        SCOPE_ASSIGNED_RECORDS,
+        "ECR-SPJ-MAINT-008",
+        "",
+    ),
+    (
+        "demo.sse.ddu.01",
+        "SSE - DDU 01 (Demo)",
+        "SSE",
+        "sse",
+        "DDU",
+        SCOPE_ASSIGNED_RECORDS,
+        "ECR-DDU-ABS-006,ECR-DDU-EI-012",
+        "",
+    ),
+    (
+        "demo.sse.ddu.02",
+        "SSE - DDU 02 (Demo)",
+        "SSE",
+        "sse",
+        "DDU",
+        SCOPE_ASSIGNED_RECORDS,
+        "ECR-DDU-TEL-017,ECR-DDU-ABS-006",
         "",
     ),
 ]
-
 
 
 class Command(BaseCommand):
@@ -185,13 +253,11 @@ class Command(BaseCommand):
                 + ". Run `python manage.py migrate` first."
             )
 
+        required_units = {"ECR-HQ", "SEE", "DNR", "DHN", "SPJ", "DDU"}
         units = {
             unit.code: unit
-            for unit in OrganisationUnit.objects.filter(
-                code__in=["ECR-HQ", "SEE", "DNR", "DHN"]
-            )
+            for unit in OrganisationUnit.objects.filter(code__in=required_units)
         }
-        required_units = {"ECR-HQ", "SEE", "DNR", "DHN"}
         if set(units) != required_units:
             raise CommandError(
                 "Organisation units missing ("
@@ -199,15 +265,21 @@ class Command(BaseCommand):
                 + "). Run `python manage.py seed_demo` first."
             )
 
+        required_projects = {
+            code.strip()
+            for row in DEMO_ACCOUNTS
+            if row[6]
+            for code in row[6].split(",")
+        }
         projects = {
             project.project_code: project
-            for project in Project.objects.filter(
-                project_code__in=[ABS_PROJECT_CODE, DHN_PROJECT_CODE]
-            )
+            for project in Project.objects.filter(project_code__in=required_projects)
         }
-        if set(projects) != {ABS_PROJECT_CODE, DHN_PROJECT_CODE}:
+        if set(projects) != required_projects:
             raise CommandError(
-                "Demonstration projects missing. Run `python manage.py seed_demo` first."
+                "Demonstration projects missing ("
+                + ", ".join(sorted(required_projects - set(projects)))
+                + "). Run `python manage.py seed_demo` first."
             )
 
         created_credentials: list[tuple[str, str]] = []
@@ -324,13 +396,18 @@ class Command(BaseCommand):
             profile.role = role_code
             profile.save(update_fields=["role"])
 
-        project = projects.get(project_code) if project_code else None
+        project_codes = (
+            [c.strip() for c in project_code.split(",") if c.strip()]
+            if project_code
+            else []
+        )
+        single_project = projects.get(project_codes[0]) if scope_type == SCOPE_PROJECT and project_codes else None
         assignment, _ = UserRoleAssignment.objects.get_or_create(
             profile=profile,
             role=roles[role_code],
             scope_type=scope_type,
             unit=units[unit_code] if scope_type != SCOPE_ZONE else None,
-            project=project,
+            project=single_project,
             defaults={"is_primary": True, "is_active": True},
         )
         if not assignment.is_primary or not assignment.is_active:
@@ -338,12 +415,17 @@ class Command(BaseCommand):
             assignment.is_active = True
             assignment.save(update_fields=["is_primary", "is_active"])
 
-        if project is not None:
+        for code in project_codes:
+            if code not in projects:
+                raise CommandError(
+                    f"Project {code!r} missing for {username}. "
+                    "Run `python manage.py seed_demo` first."
+                )
             ProjectAssignment.objects.get_or_create(
                 profile=profile,
-                project=project,
+                project=projects[code],
                 defaults={
-                    "responsibility": responsibility,
+                    "responsibility": responsibility or role_code,
                     "is_active": True,
                     "start_date": timezone.localdate(),
                 },

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useDivisions } from "@/lib/hooks";
 import { formatDate, formatNumber } from "@/lib/format";
+import type { DivisionRow } from "@/lib/api/types";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { EmptyState, LoadingRows } from "@/components/shared/Controls";
@@ -10,10 +11,15 @@ import { DataTable, TableShell, TextCell, NumericCell } from "@/components/share
 import { ProgressBar } from "@/components/shared/MetricStrip";
 import { Button } from "@/components/ui/button";
 
+type DivisionListRow = DivisionRow & {
+  deputy_cste: string | null;
+  sse_count: number;
+  pending_reports: number;
+};
+
 export default function DivisionsPage() {
   const { data, isLoading, isError, error, refetch } = useDivisions();
-  const rows = data?.divisions.filter(row => row.unit_type === "division") ?? [];
-  const hq = data?.divisions.find(row => row.unit_type === "headquarters");
+  const rows = (data?.divisions.filter((row) => row.unit_type === "division") ?? []) as DivisionListRow[];
 
   return (
     <div>
@@ -27,27 +33,20 @@ export default function DivisionsPage() {
         }
       />
 
-      {hq && (
-        <Panel className="mb-4" title={hq.name}>
-          <Link href="/portal/headquarters" className="text-[13px] font-medium text-primary hover:underline">
-            Headquarters dashboard · {hq.total_projects} projects
-          </Link>
-        </Panel>
-      )}
       <Panel title="Division performance" description="All figures are derived from recorded projects and reports" flush>
         <TableShell className="border-0">
           <DataTable
             headers={[
               "Division",
-              "Code",
-              "Total projects",
+              "Deputy CSTE",
+              "SSEs",
               "Active",
-              "Completed",
               "Delayed",
-              "Indicative progress",
+              "Pending reports",
+              "Progress",
               "Latest report",
             ]}
-            minWidth={920}
+            minWidth={980}
           >
             {isLoading ? (
               <LoadingRows columns={8} rows={5} />
@@ -79,24 +78,26 @@ export default function DivisionsPage() {
                 >
                   <td className="px-3 py-3 pl-4">
                     <Link
-                      href={row.unit_type === "headquarters" ? "/portal/dashboard" : `/portal/divisions/${row.id}`}
+                      href={`/portal/divisions/${row.id}`}
                       className="font-medium text-primary underline-offset-2 hover:underline"
                     >
                       {row.name}
                     </Link>
-                    {row.unit_type === "headquarters" ? (
-                      <span className="ml-2 inline-flex rounded-md border border-border bg-secondary px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                        Headquarters
-                      </span>
-                    ) : null}
+                    <span className="ml-2 text-[11.5px] text-muted-foreground">{row.code}</span>
                   </td>
-                  <TextCell className="text-muted-foreground">{row.code}</TextCell>
-                  <NumericCell>{formatNumber(row.total_projects)}</NumericCell>
+                  <TextCell className="whitespace-nowrap">
+                    {row.deputy_cste ?? <span className="text-muted-foreground">—</span>}
+                  </TextCell>
+                  <NumericCell>{formatNumber(row.sse_count)}</NumericCell>
                   <NumericCell>{formatNumber(row.active_projects)}</NumericCell>
-                  <NumericCell>{formatNumber(row.completed_projects)}</NumericCell>
                   <NumericCell>
                     <span className={row.delayed_projects > 0 ? "font-medium text-[#b42318]" : "text-muted-foreground"}>
                       {row.delayed_projects}
+                    </span>
+                  </NumericCell>
+                  <NumericCell>
+                    <span className={row.pending_reports > 0 ? "font-medium text-[#996515]" : "text-muted-foreground"}>
+                      {row.pending_reports}
                     </span>
                   </NumericCell>
                   <td className="w-44 px-3 py-3">
@@ -111,9 +112,7 @@ export default function DivisionsPage() {
       </Panel>
 
       <p className="mt-3 text-[12px] text-muted-foreground">
-        Indicative progress is the unweighted average of measurable activity completion percentages
-        for the projects of each division (capped at 100% per activity). Units of measurement are
-        never summed across activities.
+        Indicative progress is the unweighted average of measurable activity completion percentages across each division&apos;s projects.
       </p>
     </div>
   );

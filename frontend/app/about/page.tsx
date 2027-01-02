@@ -150,10 +150,9 @@ function DivisionPreview() {
 
 function WorkflowDiagram() {
   const steps = [
-    { label: "Field Personnel", detail: "Daily site entries" },
-    { label: "Project and Section Officers", detail: "Verification and consolidation" },
-    { label: "Divisional Officers", detail: "Divisional monitoring" },
-    { label: "Zonal Headquarters", detail: "Zone-wide reporting" },
+    { label: "Senior Section Engineers", detail: "Daily progress entry" },
+    { label: "Deputy CSTE", detail: "Verification of daily progress" },
+    { label: "Zonal Headquarters", detail: "Zone-wide monitoring" },
   ];
   return (
     <div className="rounded-lg border border-border bg-card p-4">
@@ -187,7 +186,7 @@ function WorkflowDiagram() {
         ))}
       </ol>
       <p className="mt-3 border-t border-dashed border-border pt-2.5 text-[11.5px] text-muted-foreground">
-        Bottom-up reporting is demonstrated in this prototype. Instructions, approvals and
+        Bottom-up reporting is demonstrated in this prototype. Instructions and
         escalations in the reverse direction are planned for later phases after the departmental
         workflow is confirmed.
       </p>

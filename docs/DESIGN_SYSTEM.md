@@ -22,7 +22,7 @@ components live in `frontend/components/shared/` and `frontend/components/ui/`.
 | (muted) | `#68778A` | Tertiary text, placeholders, axis labels |
 | `--border` | `#DCE3EB` | Standard borders, row separators |
 | `--border-strong` | `#C5CFDA` | Input borders, strong separators |
-| `--success` / `--success-bg` | `#18794E` / `#EDF8F1` | Completed, approved, positive figures |
+| `--success` / `--success-bg` | `#18794E` / `#EDF8F1` | Completed, verified, positive figures |
 | `--warning` / `--warning-bg` | `#996515` / `#FFF7E6` | Pending, returned, attention |
 | `--critical` / `--critical-bg` | `#B42318` / `#FEF1F0` | Errors, overdue, blocking issues |
 | `--info` / `--info-bg` | `#245F93` / `#EFF6FC` | Informational, submitted state |
@@ -39,7 +39,7 @@ Charts use `--chart-1…5` (`#245F93`, `#527EA3`, `#18794E`, `#996515`,
 - Family: **Inter** (self-hosted via `next/font`, `--font-inter`) with the
   system stack as fallback. No runtime font requests.
 - Sentence case everywhere; uppercase reserved for organisational
-  abbreviations (ECR, S&T, DPR, SEE, DSTE, PCSTE, ABS…).
+  abbreviations (ECR, S&T, DPR, CSTE, SSE, OFC, ABS…).
 
 | Role | Size / line-height | Weight |
 | --- | --- | --- |
@@ -80,20 +80,35 @@ percentages, quantities and every numeric table cell.
 | `MetricStrip`, `ProgressBar` | `shared/MetricStrip.tsx` | Quiet inline strip (admin pages); 1.5px progress bars with colour bands |
 | `StatusBadge`, `DelayBadge`, `statusTone` | `shared/StatusBadge.tsx` | Dot + label chip; single source of status colour |
 | `Button` / `buttonVariants` | `ui/button.tsx` | Variants default/outline/secondary/ghost/destructive; sizes xs(24)/sm(32)/default(40) |
-| Sidebar/topbar shell | `layout/AppShell.tsx` | Collapsible navy sidebar + white top bar |
+| Sidebar/topbar shell | `layout/AppShell.tsx` | Collapsible navy sidebar with per-role nav (`navForRole`), review pill, SSE **New DPR** button, account menu; white top bar |
 | Step indicator, import panels | `components/excel/` | Upload → Review → Confirm wizard |
 
 ## Navigation
 
 - **Sidebar** (236px expanded / 68px collapsed, preference persisted in
-  `localStorage` key `ecr-sidebar-collapsed`): deep navy with sections
-  Overview · Projects · Reports · Monitoring · Administration. Items render
-  only when the session grants a permission; empty groups disappear.
-  Active item: `--nav-active` background, white text.
+  `localStorage` key `ecr-sidebar-collapsed`): deep navy, **flat lists — no
+  section groups**. `AppShell.tsx::navForRole` returns one list per role:
+
+  | Role | Items |
+  | --- | --- |
+  | CSTE | Dashboard · Divisions · Projects · Reports · Employees |
+  | Deputy CSTE | Dashboard · Projects · **Review reports** · Reports · My team |
+  | SSE | Dashboard · My projects · My reports |
+
+  Items render only when the session grants a permission, so the list can
+  shorten further. Active item: `--nav-active` background, white text.
+- **Review count pill:** the Deputy CSTE's *Review reports* item shows a
+  numeric pill fed by `/dashboard/pending-actions/` (`awaiting_verification`,
+  polled every 60 s, hidden at zero); when the sidebar is collapsed it becomes
+  a small amber dot.
+- **New DPR button:** SSE sessions get a full-width primary button above the
+  account area in the sidebar footer, linking to `/portal/reports/daily/entry`.
+- **Account menu** (sidebar footer, initials avatar, name, designation · unit,
+  version line): *My profile* and *Sign out* for everyone; **Settings** only
+  for the CSTE.
 - **Top bar** (56px): sidebar toggle only — the page title below is the
   single source of location, so no breadcrumb trail repeats it. No account
-  duplication (the account lives in the sidebar footer with initials
-  avatar, name, designation · unit, menu and version line).
+  duplication (the account lives in the sidebar footer).
 - Section labels: 11.5px semibold `#8BA0B4`, sentence case.
 
 **Screen density rules.** Every role dashboard opens with **StatBoxes** —
@@ -104,16 +119,32 @@ attention; project overview: activity progress + project information;
 workspace: today's reporting + projects; division: the project register).
 Detail that has its own page (deadlines, recent reports, manpower, status
 mix, verification queues) is never duplicated on a dashboard — the boxes
-link to it instead.
+link to it instead. The reports module follows the same rule: **role tabs**
+(CSTE: Verified · Weekly · Consolidated; Deputy: Pending review · Verified ·
+Returned · Weekly; SSE: All my reports · Drafts · Pending review · Returned ·
+Verified) plus one filter toolbar and one table — never a second table of the
+same rows on a dashboard.
 
 ## Status indicators
 
-One component (`StatusBadge`): neutral grey · draft/planned, blue ·
-submitted/in progress, amber · pending/returned/on hold/awaiting review,
-green · verified/approved/completed/active, red · critical/overdue,
-grey-muted · cancelled/inactive/expired. Presentation is a **small dot plus
-plain text** — no chip backgrounds, never colour alone. Tables stay calm
-because status reads as typography, not badges.
+One component (`StatusBadge`) with a single tone map:
+
+| Tone | Labels |
+| --- | --- |
+| neutral grey | Draft, Planned, Not started, Medium |
+| blue (`info`) | Pending review (report `submitted`), In progress, Low |
+| amber (`warning`) | Returned for correction, Awaiting review, On hold, High |
+| green (`success`) | Verified (report `reviewed` **and** historical `approved`), Completed, Active |
+| red (`critical`) | Critical, overdue states |
+| grey-muted (`muted`) | Cancelled, Inactive, Expired |
+
+Daily-report labels are exactly: **Draft · Pending review · Verified ·
+Returned for correction** — the stored values stay `draft`/`submitted`/
+`reviewed`/`returned`/`approved`, so `approved` simply presents as *Verified*.
+There is no approval step in the interface.
+
+Presentation is a **small dot plus plain text** — no chip backgrounds, never
+colour alone. Tables stay calm because status reads as typography, not badges.
 
 ## Responsive breakpoints
 

@@ -7,8 +7,9 @@ This repository contains a working proof-of-concept built for an internal
 demonstration: a Django/DRF backend with SQLite, a Next.js 15 frontend with a
 centralised enterprise design system, seeded demonstration data, automatic
 progress calculations, daily progress entry, weekly reports with Excel export,
-Excel workbook import with auto-extraction and validation, and role-based
-access.
+Excel workbook import with auto-extraction and validation, and a three-tier
+role model (**CSTE**, **Deputy CSTE**, **SSE**) with a submit → verify/return
+reporting workflow.
 
 > **Status:** demonstration prototype. Not an officially commissioned or
 > production-approved railway application. All data is synthetic.
@@ -24,7 +25,7 @@ Then open **http://localhost:3000**.
 
 - Sign in at `/` or `/login` with an employee ID or username. `/about` describes the system.
 - `/portal/dashboard` opens the current employee's authorised workspace.
-- All seeded `demo.*` accounts share the development password **`EcrDemo2026!`**; the sign-in page shows it and offers the account picker only when `NEXT_PUBLIC_DEMO_PASSWORD` is configured for that deployment (hidden by default). See [the demo guide](DEMO_GUIDE.md). Sign out before demonstrating another employee.
+- Seeded demonstration accounts come in **three types — 16 in total** (1 CSTE, 5 Deputy CSTE, 10 SSE), all sharing the development password **`EcrDemo2026!`**. The sign-in page shows the password and, when `NEXT_PUBLIC_DEMO_PASSWORD` is configured for that deployment, offers an account picker with three representative accounts (**CSTE · Headquarters**, **Deputy CSTE · Sonpur**, **SSE · Sonpur**). See [the demo guide](DEMO_GUIDE.md). Sign out before demonstrating another employee.
 - For an existing installation, stop the servers, back up `backend/db.sqlite3` privately, then run the migration and seed commands below. Never reset a working database.
 
 ### Manual start
@@ -51,15 +52,21 @@ npm run dev
 | --- | --- |
 | Overview | Landing page, Headquarters dashboard, division list, division dashboard, organisational hierarchy |
 | Projects | All projects (filter/sort/create), project detail with tabs (overview, activities, daily progress, weekly reports, history), add/edit activities |
-| Reporting | Daily progress list, spreadsheet-style daily entry sheet (draft → submit → review workflow, over-completion confirmation), weekly report matrix + Excel export, Excel workbook import (`/portal/reports/excel`: upload → auto-extract → review/correct → confirm) |
+| Reporting | Daily progress list with role tabs, spreadsheet-style daily entry sheet (draft → submit → pending review → verify or return-for-correction, over-completion confirmation), weekly report matrix + Excel export, Excel workbook import (`/portal/reports/excel`: upload → auto-extract → review/correct → confirm as drafts or submit for review), Deputy CSTE review queue at `/portal/reports/review` |
 | Monitoring | Deadlines and delays, manpower trend (chart), activity history (audit trail) |
-| Administration | Employee accounts, scoped assignments, transfers, password resets, audit history, permission matrix and settings |
+| Administration | Employee accounts with **Account type = CSTE / Deputy CSTE / SSE**, scoped assignments, transfers, password resets, audit history, permission matrix and settings |
 
 ### Progress methodology (summary)
 
 - **Activity cumulative** = opening balance (work completed before digital
   reporting, up to `opening_reference_date`) + eligible daily entries.
-- `submitted`, `reviewed` (verified) and `approved` count once; drafts and returned reports are excluded.
+- **Verified-progress policy:** official totals (HQ and division dashboards,
+  weekly report, exports, `latest_report_date`) count only **verified**
+  reports — `reviewed` and the historical `approved` value. Drafts, returned
+  reports and submissions awaiting verification (`submitted`) never inflate a
+  headquarters figure; `submitted` is additionally counted only for
+  operational previews such as over-completion checks, report expectation and
+  manpower.
 - **Weekly progress** = opening before the period + sum of eligible daily
   entries inside the period; cumulative and completion follow from that.
 - **Project indicative progress** = unweighted average of measurable activity
@@ -87,7 +94,7 @@ frontend/                Next.js 15 (App Router) + Tailwind v4 + shadcn/ui
   lib/                   API client, auth, hooks, formatting
   features/              feature-level forms (project form)
 scripts/                 setup.sh, dev.sh
-docs/                    architecture, data model, API, assumptions, roadmap
+docs/                    architecture, data model, API, three-tier workflow, role migration, assumptions, roadmap
 DEMO_GUIDE.md            step-by-step demonstration script
 ```
 
@@ -105,10 +112,12 @@ DEMO_GUIDE.md            step-by-step demonstration script
 
 | Document | Contents |
 | --- | --- |
-| `DEMO_GUIDE.md` | Demonstration script, accounts, talking points |
+| `DEMO_GUIDE.md` | Demonstration script, 16 accounts, talking points |
+| `docs/THREE_TIER_WORKFLOW.md` | CSTE / Deputy CSTE / SSE responsibilities, verification and correction rules, verified vs reported progress |
+| `docs/ROLE_MIGRATION.md` | Nine legacy roles → three, migration strategy, reassignment, backup and rollback |
 | `docs/AUTHENTICATION.md` | Sessions, credentials and recovery |
-| `docs/ACCESS_CONTROL.md` | Grant evaluation, onboarding and transfers |
-| `docs/ROLE_MATRIX.md` | Provisional permissions by role |
+| `docs/ACCESS_CONTROL.md` | Grant evaluation, scopes, onboarding and transfers |
+| `docs/ROLE_MATRIX.md` | Permissions by the three active roles |
 | `docs/ARCHITECTURE.md` | Stack, request flow, progress engine, permissions |
 | `docs/DATA_MODEL.md` | Entities, fields, relationships |
 | `docs/API.md` | Endpoint reference |

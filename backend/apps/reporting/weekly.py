@@ -12,7 +12,6 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from apps.core.progress import (
-    CONTRIBUTING_STATUSES,
     dates_between,
     opening_before_period,
     period_progress,

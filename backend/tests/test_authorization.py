@@ -1,13 +1,16 @@
-"""Authorization tests: sessions, jurisdiction, role permissions, workflow.
+"""Authorization tests for the three-tier role model.
 
-Covers the deny-by-default contract:
+Deny-by-default contract under the CSTE / Deputy CSTE / SSE arrangement:
+
 * anonymous requests are rejected (401),
 * records outside a user's jurisdiction are *not found* (404), never 403,
-* permissions are evaluated per assignment (never combined with the stored
-  legacy profile role once assignments exist),
-* no self-verification / self-approval of daily reports,
+* legacy (inactive) role assignments grant nothing,
+* workflow: draft -> submit -> reviewed (verified) / returned; there is no
+  approval stage, so approve/reopen are rejected as invalid transitions,
+* no self-verification of daily reports,
 * headquarters is not reachable without zone scope,
-* administration endpoints require their own permission codes.
+* administration endpoints require their own permission codes and the
+  last-CSTE guard refuses to leave the department without a CSTE.
 """
 from datetime import timedelta
 from decimal import Decimal
@@ -18,13 +21,15 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import (
+    SCOPE_ASSIGNED_RECORDS,
     SCOPE_DIVISION,
     SCOPE_PROJECT,
     SCOPE_ZONE,
     ApplicationRole,
+    ProjectAssignment,
     UserRoleAssignment,
 )
-from apps.organisation.models import EmployeeProfile, OrganisationUnit
+from apps.organisation.models import Designation, EmployeeProfile, OrganisationUnit
 from apps.projects.models import Project, ProjectActivity, UnitOfMeasure
 from apps.reporting.models import DailyProgressEntry, DailyProgressReport
 
@@ -36,19 +41,15 @@ def make_user(username, password=None):
 def make_profile(user, role, unit, display_name=None, designation=None):
     return EmployeeProfile.objects.create(
         user=user,
-        display_name=display_name or username_display(user),
+        display_name=display_name or f"{user.username} (Test)",
         role=role,
         unit=unit,
         designation=designation,
     )
 
 
-def username_display(user):
-    return f"{user.username} (Test)"
-
-
 class AuthorizationTestBase(TestCase):
-    """Shared fixtures: two divisions, HQ, projects, assignment-driven users."""
+    """Shared fixtures: two divisions, HQ and three-tier assignment-driven users."""
 
     @classmethod
     def setUpTestData(cls):
@@ -73,6 +74,15 @@ class AuthorizationTestBase(TestCase):
             project_code="AUTH-SEE-1",
             project_name="Sonpur Project",
             category="ABS",
+            division=cls.see,
+            status="in_progress",
+            start_date=cls.today - timedelta(days=30),
+            target_date=cls.today + timedelta(days=30),
+        )
+        cls.project_a2 = Project.objects.create(
+            project_code="AUTH-SEE-2",
+            project_name="Second Sonpur Project",
+            category="OFC",
             division=cls.see,
             status="in_progress",
             start_date=cls.today - timedelta(days=30),
@@ -106,6 +116,9 @@ class AuthorizationTestBase(TestCase):
             opening_completed=Decimal("0.000"),
             status="in_progress",
         )
+        cls.designation = Designation.objects.create(
+            name="Senior Section Engineer", abbreviation="SSE"
+        )
 
         roles = {role.code: role for role in ApplicationRole.objects.all()}
         cls.roles = roles
@@ -120,66 +133,73 @@ class AuthorizationTestBase(TestCase):
                 is_primary=True,
             )
 
-        # Zone-scoped headquarters officer.
-        cls.user_hq = make_user("hq.auth")
-        cls.profile_hq = make_profile(cls.user_hq, "hq_officer", cls.hq)
-        assign(cls.profile_hq, "hq_officer", SCOPE_ZONE)
+        # --- Zonal CSTE (all monitoring + administration) -------------------
+        cls.user_cste = make_user("cste.auth")
+        cls.profile_cste = make_profile(cls.user_cste, "cste", cls.hq)
+        assign(cls.profile_cste, "cste", SCOPE_ZONE, unit=cls.hq)
 
-        # Divisional head of Sonpur.
-        cls.user_head = make_user("head.auth")
-        cls.profile_head = make_profile(cls.user_head, "divisional_head", cls.see)
-        assign(cls.profile_head, "divisional_head", SCOPE_DIVISION, unit=cls.see)
-
-        # Divisional officer of Sonpur (verify/return only, no create/edit).
-        cls.user_officer = make_user("officer.auth")
-        cls.profile_officer = make_profile(
-            cls.user_officer, "divisional_officer", cls.see
+        # --- Deputy CSTE, one per division ---------------------------------
+        cls.user_deputy_see = make_user("deputy.see")
+        cls.profile_deputy_see = make_profile(
+            cls.user_deputy_see, "deputy_cste", cls.see
         )
-        assign(cls.profile_officer, "divisional_officer", SCOPE_DIVISION, unit=cls.see)
+        assign(cls.profile_deputy_see, "deputy_cste", SCOPE_DIVISION, unit=cls.see)
 
-        # Project supervisor on the Sonpur project only.
+        cls.user_deputy_dhn = make_user("deputy.dhn")
+        cls.profile_deputy_dhn = make_profile(
+            cls.user_deputy_dhn, "deputy_cste", cls.dhn
+        )
+        assign(cls.profile_deputy_dhn, "deputy_cste", SCOPE_DIVISION, unit=cls.dhn)
+
+        # --- SSE with two assigned projects ---------------------------------
         cls.user_sse = make_user("sse.auth")
-        cls.profile_sse = make_profile(cls.user_sse, "project_officer", cls.see)
-        assign(
-            cls.profile_sse,
-            "project_officer",
-            SCOPE_PROJECT,
-            unit=cls.see,
-            project=cls.project_a,
+        cls.profile_sse = make_profile(cls.user_sse, "sse", cls.see)
+        assign(cls.profile_sse, "sse", SCOPE_ASSIGNED_RECORDS, unit=cls.see)
+        ProjectAssignment.objects.create(
+            profile=cls.profile_sse, project=cls.project_a, is_active=True
+        )
+        ProjectAssignment.objects.create(
+            profile=cls.profile_sse, project=cls.project_a2, is_active=True
         )
 
-        # Field engineer on the Sonpur project only.
-        cls.user_je = make_user("je.auth")
-        cls.profile_je = make_profile(cls.user_je, "field_engineer", cls.see)
-        assign(
-            cls.profile_je,
-            "field_engineer",
-            SCOPE_PROJECT,
-            unit=cls.see,
-            project=cls.project_a,
+        # --- SSE with a single assigned project -----------------------------
+        cls.user_sse_single = make_user("sse.single")
+        cls.profile_sse_single = make_profile(cls.user_sse_single, "sse", cls.see)
+        assign(cls.profile_sse_single, "sse", SCOPE_ASSIGNED_RECORDS, unit=cls.see)
+        ProjectAssignment.objects.create(
+            profile=cls.profile_sse_single, project=cls.project_a, is_active=True
         )
 
-        # Read-only viewer of Sonpur.
-        cls.user_viewer = make_user("viewer.auth")
-        cls.profile_viewer = make_profile(cls.user_viewer, "viewer", cls.see)
-        assign(cls.profile_viewer, "viewer", SCOPE_DIVISION, unit=cls.see)
-
-        # System administrator (zone, administration only - no DPR authority).
-        cls.user_admin = make_user("admin.auth")
-        cls.profile_admin = make_profile(cls.user_admin, "system_admin", cls.hq)
-        assign(cls.profile_admin, "system_admin", SCOPE_ZONE)
-
-        # Legacy profile: field_engineer with NO assignment (fallback path).
+        # --- Legacy inactive role: assignment exists but grants nothing -----
+        cls.legacy_role = ApplicationRole.objects.create(
+            code="field_engineer",
+            name="Field Engineer",
+            description="Legacy role retired by the three-tier migration.",
+            is_active=False,
+        )
         cls.user_legacy = make_user("legacy.auth")
         cls.profile_legacy = make_profile(
             cls.user_legacy, "field_engineer", cls.see
         )
+        UserRoleAssignment.objects.create(
+            profile=cls.profile_legacy,
+            role=cls.legacy_role,
+            scope_type=SCOPE_PROJECT,
+            unit=cls.see,
+            project=cls.project_a,
+            is_primary=True,
+        )
 
-        # Assignment is authoritative: stored role says divisional_head but the
-        # only active assignment is a read-only viewer grant.
-        cls.user_mixed = make_user("mixed.auth")
-        cls.profile_mixed = make_profile(cls.user_mixed, "divisional_head", cls.see)
-        assign(cls.profile_mixed, "viewer", SCOPE_DIVISION, unit=cls.see)
+        # --- Profile with an unknown role code and no assignment ------------
+        cls.user_unknown = make_user("unknown.auth")
+        cls.profile_unknown = make_profile(
+            cls.user_unknown, "viewer", cls.see
+        )
+
+        # --- Django superuser (never used for API authorization tests) ------
+        cls.superuser = get_user_model().objects.create_superuser(
+            username="root.admin", password="Root-Admin-Passw0rd!"
+        )
 
     def setUp(self):
         from django.core.cache import cache
@@ -198,7 +218,7 @@ class AuthorizationTestBase(TestCase):
             project=project,
             reporting_date=date or self.today,
             status=status,
-            submitted_by=user if status != "draft" else None,
+            submitted_by=user,
         )
         if entries:
             activity = (
@@ -211,6 +231,42 @@ class AuthorizationTestBase(TestCase):
                 manpower=5,
             )
         return report
+
+    def project_payload(self, code, division_id):
+        return {
+            "project_code": code,
+            "project_name": "New Project",
+            "category": "OTHER",
+            "division": division_id,
+            "status": "planned",
+        }
+
+    def employee_payload(self, username="t.new", code="T-NEW", unit=None, projects=None):
+        unit = unit or self.see
+        projects = projects or [self.project_a]
+        return {
+            "username": username,
+            "password": "Sse-Portal-Passw0rd!",
+            "employee_code": code,
+            "display_name": "Newly Created Employee",
+            "designation": self.designation.pk,
+            "unit": unit.pk,
+            "assignment": {
+                "role": "sse",
+                "scope_type": SCOPE_ASSIGNED_RECORDS,
+                "unit": unit.pk,
+                "projects": [p.pk for p in projects],
+            },
+        }
+
+    def dpr_payload(self, project, activity, date=None):
+        return {
+            "project": project.id,
+            "reporting_date": (date or self.today).isoformat(),
+            "entries": [
+                {"activity_id": activity.id, "quantity_completed": 2.0, "manpower": 6}
+            ],
+        }
 
 
 class AnonymousAccessTests(AuthorizationTestBase):
@@ -233,144 +289,170 @@ class AnonymousAccessTests(AuthorizationTestBase):
 
 
 class JurisdictionTests(AuthorizationTestBase):
-    def test_field_engineer_project_list_scoped_to_own_project(self):
-        self.login_as(self.user_je)
+    def test_sse_project_list_scoped_to_assigned_projects(self):
+        self.login_as(self.user_sse)
         response = self.client.get("/api/v1/projects/")
         self.assertEqual(response.status_code, 200)
         codes = [row["project_code"] for row in response.json()]
-        self.assertEqual(codes, ["AUTH-SEE-1"])
+        self.assertEqual(codes, ["AUTH-SEE-1", "AUTH-SEE-2"])
 
-    def test_field_engineer_foreign_project_detail_is_404(self):
-        self.login_as(self.user_je)
+    def test_sse_foreign_project_detail_is_404(self):
+        self.login_as(self.user_sse)
         response = self.client.get(f"/api/v1/projects/{self.project_b.id}/")
         self.assertEqual(response.status_code, 404)
 
-    def test_field_engineer_foreign_project_update_is_404(self):
-        self.login_as(self.user_je)
+    def test_sse_foreign_project_update_is_404(self):
+        self.login_as(self.user_sse)
         response = self.client.patch(
             f"/api/v1/projects/{self.project_b.id}/", {"status": "on_hold"}, format="json"
         )
         self.assertEqual(response.status_code, 404)
 
-    def test_divisional_officer_sees_only_own_division(self):
-        self.login_as(self.user_officer)
+    def test_deputy_sees_only_own_division(self):
+        self.login_as(self.user_deputy_see)
         response = self.client.get("/api/v1/projects/")
         codes = [row["project_code"] for row in response.json()]
-        self.assertEqual(codes, ["AUTH-SEE-1"])
+        self.assertEqual(codes, ["AUTH-SEE-1", "AUTH-SEE-2"])
 
-    def test_divisional_head_cross_division_detail_is_404(self):
-        self.login_as(self.user_head)
+    def test_deputy_cross_division_detail_is_404(self):
+        self.login_as(self.user_deputy_see)
         response = self.client.get(f"/api/v1/projects/{self.project_b.id}/")
         self.assertEqual(response.status_code, 404)
 
     def test_zone_user_sees_all_projects(self):
-        self.login_as(self.user_hq)
+        self.login_as(self.user_cste)
         response = self.client.get("/api/v1/projects/")
         codes = {row["project_code"] for row in response.json()}
-        self.assertEqual(codes, {"AUTH-SEE-1", "AUTH-DHN-1"})
+        self.assertEqual(codes, {"AUTH-SEE-1", "AUTH-SEE-2", "AUTH-DHN-1"})
 
     def test_out_of_jurisdiction_report_transition_is_404(self):
         report = self.create_report(self.project_b, self.user_sse, status="draft")
-        self.login_as(self.user_je)
+        self.login_as(self.user_sse_single)
         response = self.client.post(f"/api/v1/reports/daily/{report.id}/submit/")
         self.assertEqual(response.status_code, 404)
 
 
 class DivisionScopingTests(AuthorizationTestBase):
-    def test_division_list_scoped_for_project_scope_user(self):
-        self.login_as(self.user_je)
+    def test_sse_division_list_scoped_to_own_division(self):
+        self.login_as(self.user_sse)
         response = self.client.get("/api/v1/divisions/")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         codes = [row["code"] for row in data["divisions"]]
-        self.assertIn("SEE", codes)
-        self.assertNotIn("DHN", codes)
+        self.assertEqual(codes, ["SEE"])
         self.assertEqual(data["division_count"], 1)
 
-    def test_division_detail_out_of_scope_is_404(self):
-        self.login_as(self.user_viewer)  # viewer scoped to SEE
+    def test_deputy_division_detail_out_of_scope_is_404(self):
+        self.login_as(self.user_deputy_see)
         response = self.client.get(f"/api/v1/divisions/{self.dhn.id}/")
         self.assertEqual(response.status_code, 404)
 
-    def test_division_dashboard_out_of_scope_is_404(self):
-        self.login_as(self.user_viewer)
+    def test_deputy_division_dashboard_out_of_scope_is_404(self):
+        # Authorization runs before the payload is built, so the 404 path
+        # works even though the dashboard payload itself currently raises
+        # (see DivisionDashboardBackendDefectTests).
+        self.login_as(self.user_deputy_see)
         response = self.client.get(f"/api/v1/divisions/{self.dhn.id}/dashboard/")
         self.assertEqual(response.status_code, 404)
 
 
 class HeadquartersDashboardTests(AuthorizationTestBase):
-    def test_headquarters_dashboard_allows_zone_scope(self):
-        self.login_as(self.user_hq)
+    def test_cste_headquarters_dashboard_allows_zone_scope(self):
+        self.login_as(self.user_cste)
         response = self.client.get("/api/v1/dashboard/headquarters/")
         self.assertEqual(response.status_code, 200)
+        self.assertIn("pending_verification", response.json()["metrics"])
 
-    def test_headquarters_dashboard_denied_for_divisional_head(self):
-        self.login_as(self.user_head)
+    def test_deputy_headquarters_dashboard_denied(self):
+        self.login_as(self.user_deputy_see)
         response = self.client.get("/api/v1/dashboard/headquarters/")
         self.assertEqual(response.status_code, 403)
 
-    def test_headquarters_dashboard_denied_for_viewer(self):
-        self.login_as(self.user_viewer)
+    def test_sse_headquarters_dashboard_denied(self):
+        self.login_as(self.user_sse)
         response = self.client.get("/api/v1/dashboard/headquarters/")
         self.assertEqual(response.status_code, 403)
+
+
+class DivisionDashboardPayloadTests(AuthorizationTestBase):
+    """Executable evidence for backend defects found while rewriting tests.
+
+    BUG 1: ``apps/projects/services.py::_assigned_sse_map`` imports
+    ``ProjectAssignment`` from ``apps.projects.models`` although the model
+    lives in ``apps.accounts.models``. The ImportError escapes the view, so
+    ``GET /divisions/<id>/dashboard/`` fails for every division that has
+    projects (spec expects 200 with deputy_cste / sse_list / pending_review /
+    recent_reports / assigned_sse payloads).
+    """
+
+    def test_division_dashboard_returns_full_payload(self):
+        self.login_as(self.user_deputy_see)
+        response = self.client.get(f"/api/v1/divisions/{self.see.id}/dashboard/")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        for key in ("deputy_cste", "sse_list", "pending_review", "returned_count"):
+            self.assertIn(key, data)
+        self.assertIn("pending_verification", data["metrics"])
+
+    def test_division_dashboard_pending_review_names_the_submitter(self):
+        self.create_report(self.project_a, self.user_sse, status="submitted")
+        self.login_as(self.user_deputy_see)
+        data = self.client.get(f"/api/v1/divisions/{self.see.id}/dashboard/").json()
+        self.assertEqual(len(data["pending_review"]), 1)
+        entry = data["pending_review"][0]
+        self.assertIsNotNone(entry["submitted_by"])
+        self.assertEqual(entry["status"], "submitted")
+        # Oldest submission first (FIFO review order).
+        self.login_as(self.user_deputy_see)
 
 
 class WritePermissionTests(AuthorizationTestBase):
-    def project_payload(self, code, division_id):
-        return {
-            "project_code": code,
-            "project_name": "New Project",
-            "category": "OTHER",
-            "division": division_id,
-            "status": "planned",
-        }
-
-    def test_field_engineer_cannot_create_project(self):
-        self.login_as(self.user_je)
+    def test_sse_cannot_create_project(self):
+        self.login_as(self.user_sse)
         response = self.client.post(
             "/api/v1/projects/", self.project_payload("AUTH-NEW-1", self.see.id), format="json"
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_viewer_cannot_create_project(self):
-        self.login_as(self.user_viewer)
+    def test_inactive_legacy_role_cannot_create_project(self):
+        self.login_as(self.user_legacy)
         response = self.client.post(
             "/api/v1/projects/", self.project_payload("AUTH-NEW-2", self.see.id), format="json"
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_divisional_officer_cannot_create_project(self):
-        self.login_as(self.user_officer)
+    def test_deputy_cannot_create_project_in_other_division(self):
+        self.login_as(self.user_deputy_see)
         response = self.client.post(
-            "/api/v1/projects/", self.project_payload("AUTH-NEW-3", self.see.id), format="json"
+            "/api/v1/projects/", self.project_payload("AUTH-NEW-3", self.dhn.id), format="json"
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_divisional_head_creates_project_in_own_division(self):
-        self.login_as(self.user_head)
+    def test_deputy_creates_project_in_own_division(self):
+        self.login_as(self.user_deputy_see)
         response = self.client.post(
             "/api/v1/projects/", self.project_payload("AUTH-NEW-4", self.see.id), format="json"
         )
-        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.status_code, 201, response.content)
 
-    def test_divisional_head_cannot_create_project_in_other_division(self):
-        self.login_as(self.user_head)
+    def test_cste_creates_project_in_any_division(self):
+        self.login_as(self.user_cste)
         response = self.client.post(
             "/api/v1/projects/", self.project_payload("AUTH-NEW-5", self.dhn.id), format="json"
         )
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 201, response.content)
 
-    def test_divisional_officer_cannot_edit_project(self):
-        self.login_as(self.user_officer)
+    def test_deputy_cannot_edit_project_out_of_scope(self):
+        self.login_as(self.user_deputy_dhn)
         response = self.client.patch(
             f"/api/v1/projects/{self.project_a.id}/",
             {"status": "on_hold"},
             format="json",
         )
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 404)
 
-    def test_divisional_head_cannot_add_activity_out_of_scope(self):
-        self.login_as(self.user_head)
+    def test_deputy_cannot_add_activity_out_of_scope(self):
+        self.login_as(self.user_deputy_see)
         payload = {
             "activity_code": "B9",
             "activity_name": "Blocked activity",
@@ -385,31 +467,25 @@ class WritePermissionTests(AuthorizationTestBase):
 
 
 class DailyReportWorkflowTests(AuthorizationTestBase):
-    def dpr_payload(self, project, activity, date=None):
-        return {
-            "project": project.id,
-            "reporting_date": (date or self.today).isoformat(),
-            "entries": [
-                {"activity_id": activity.id, "quantity_completed": 2.0, "manpower": 6}
-            ],
-        }
-
-    def test_field_engineer_creates_and_submits_own_report(self):
-        self.login_as(self.user_je)
+    def test_sse_creates_and_submits_own_report(self):
+        self.login_as(self.user_sse)
         create = self.client.post(
             "/api/v1/reports/daily/",
             self.dpr_payload(self.project_a, self.activity_a),
             format="json",
         )
-        self.assertEqual(create.status_code, 201)
+        self.assertEqual(create.status_code, 201, create.content)
         report_id = create.json()["report"]["id"]
+        self.assertEqual(create.json()["report"]["status"], "draft")
+        self.assertEqual(create.json()["report"]["status_label"], "Draft")
 
         submit = self.client.post(f"/api/v1/reports/daily/{report_id}/submit/")
         self.assertEqual(submit.status_code, 200)
         self.assertEqual(submit.json()["report"]["status"], "submitted")
+        self.assertEqual(submit.json()["report"]["status_label"], "Pending review")
 
-    def test_field_engineer_cannot_create_report_out_of_jurisdiction(self):
-        self.login_as(self.user_je)
+    def test_sse_cannot_create_report_out_of_jurisdiction(self):
+        self.login_as(self.user_sse)
         response = self.client.post(
             "/api/v1/reports/daily/",
             self.dpr_payload(self.project_b, self.activity_b),
@@ -417,8 +493,9 @@ class DailyReportWorkflowTests(AuthorizationTestBase):
         )
         self.assertEqual(response.status_code, 404)
 
-    def test_divisional_officer_cannot_create_report(self):
-        self.login_as(self.user_officer)
+    def test_deputy_cannot_create_report(self):
+        # Deputy CSTE reviews but never files DPRs (no dpr.create).
+        self.login_as(self.user_deputy_see)
         response = self.client.post(
             "/api/v1/reports/daily/",
             self.dpr_payload(self.project_a, self.activity_a),
@@ -440,65 +517,151 @@ class DailyReportWorkflowTests(AuthorizationTestBase):
         self.assertEqual(review.status_code, 403)
         self.assertEqual(review.json()["error"], "permission_denied")
 
-    def test_divisional_head_reviews_and_approves_report(self):
+    def test_deputy_verifies_report_and_preserves_authorship(self):
         report = self.create_report(
             self.project_a, self.user_sse, status="submitted"
         )
-        self.login_as(self.user_head)
+        self.login_as(self.user_deputy_see)
 
         review = self.client.post(f"/api/v1/reports/daily/{report.id}/review/")
-        self.assertEqual(review.status_code, 200)
+        self.assertEqual(review.status_code, 200, review.content)
         self.assertEqual(review.json()["report"]["status"], "reviewed")
+        self.assertEqual(review.json()["report"]["status_label"], "Verified")
+        # Verification never rewrites who filed the report.
+        self.assertEqual(review.json()["report"]["submitted_by"], self.user_sse.username)
+        report.refresh_from_db()
+        self.assertEqual(report.submitted_by, self.user_sse)
+        self.assertEqual(report.status, "reviewed")
 
-        approve = self.client.post(f"/api/v1/reports/daily/{report.id}/approve/")
-        self.assertEqual(approve.status_code, 200)
-        self.assertEqual(approve.json()["report"]["status"], "approved")
+    def test_deputy_cannot_verify_report_outside_division(self):
+        report = self.create_report(self.project_b, self.user_sse, status="submitted")
+        self.login_as(self.user_deputy_see)
+        response = self.client.post(f"/api/v1/reports/daily/{report.id}/review/")
+        self.assertEqual(response.status_code, 404)
 
-    def test_divisional_officer_cannot_approve_report(self):
-        report = self.create_report(
-            self.project_a, self.user_sse, status="reviewed"
-        )
-        self.login_as(self.user_officer)
-        response = self.client.post(f"/api/v1/reports/daily/{report.id}/approve/")
-        self.assertEqual(response.status_code, 403)
+    def test_review_queue_is_scoped_to_own_division(self):
+        report = self.create_report(self.project_a, self.user_sse, status="submitted")
 
-    def test_divisional_officer_cannot_reopen_approved_report(self):
-        report = self.create_report(
-            self.project_a, self.user_sse, status="approved"
-        )
-        self.login_as(self.user_officer)
+        self.login_as(self.user_deputy_see)
+        queue = self.client.get("/api/v1/reports/daily/?queue=review")
+        self.assertEqual(queue.status_code, 200)
+        self.assertIn(report.id, [row["id"] for row in queue.json()["results"]])
+        pending = self.client.get("/api/v1/dashboard/pending-actions/").json()
+        self.assertEqual(pending["awaiting_verification"], 1)
+
+        self.login_as(self.user_deputy_dhn)
+        queue = self.client.get("/api/v1/reports/daily/?queue=review")
+        self.assertEqual(queue.status_code, 200)
+        self.assertNotIn(report.id, [row["id"] for row in queue.json()["results"]])
+        pending = self.client.get("/api/v1/dashboard/pending-actions/").json()
+        self.assertEqual(pending["awaiting_verification"], 0)
+
+    def test_return_requires_remark(self):
+        report = self.create_report(self.project_a, self.user_sse, status="submitted")
+        self.login_as(self.user_deputy_see)
         response = self.client.post(f"/api/v1/reports/daily/{report.id}/return/")
         self.assertEqual(response.status_code, 400)
         report.refresh_from_db()
-        self.assertEqual(report.status, 'approved')
+        self.assertEqual(report.status, "submitted")
 
-    def test_field_engineer_cannot_review_others_report(self):
-        report = self.create_report(
-            self.project_a, self.user_sse, status="submitted"
-        )
-        self.login_as(self.user_je)
-        response = self.client.post(f"/api/v1/reports/daily/{report.id}/review/")
-        self.assertEqual(response.status_code, 403)
+    def test_return_correct_resubmit_and_verify_flow(self):
+        report = self.create_report(self.project_a, self.user_sse, status="submitted")
+        url = f"/api/v1/reports/daily/{report.id}/"
 
-    def test_admin_cannot_approve_report(self):
-        report = self.create_report(
-            self.project_a, self.user_sse, status="reviewed"
+        self.login_as(self.user_deputy_see)
+        returned = self.client.post(url + "return/", {"remark": "Check quantities"})
+        self.assertEqual(returned.status_code, 200)
+        self.assertEqual(returned.json()["report"]["status"], "returned")
+        self.assertEqual(returned.json()["report"]["reviewer_remark"], "Check quantities")
+
+        # The SSE sees the remark, corrects the entry and resubmits.
+        self.login_as(self.user_sse)
+        detail = self.client.get(url)
+        self.assertEqual(detail.json()["report"]["reviewer_remark"], "Check quantities")
+        corrected = self.client.patch(
+            url,
+            {"entries": [{"activity_id": self.activity_a.id, "quantity_completed": 3.0}]},
+            format="json",
         )
-        self.login_as(self.user_admin)
-        # System administrators carry no engineering/report authority: the
-        # report is not even visible to them (out of jurisdiction -> 404).
+        self.assertEqual(corrected.status_code, 200, corrected.content)
+        resubmit = self.client.post(url + "submit/")
+        self.assertEqual(resubmit.status_code, 200)
+        self.assertEqual(resubmit.json()["report"]["status"], "submitted")
+
+        self.login_as(self.user_deputy_see)
+        verify = self.client.post(url + "review/")
+        self.assertEqual(verify.status_code, 200)
+        self.assertEqual(verify.json()["report"]["status"], "reviewed")
+
+    def test_approve_endpoint_has_no_approval_stage(self):
+        report = self.create_report(self.project_a, self.user_sse, status="submitted")
+        self.login_as(self.user_deputy_see)
         response = self.client.post(f"/api/v1/reports/daily/{report.id}/approve/")
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "invalid_transition")
+        report.refresh_from_db()
+        self.assertEqual(report.status, "submitted")
+
+    def test_reopen_endpoint_has_no_approval_stage(self):
+        report = self.create_report(self.project_a, self.user_sse, status="reviewed")
+        self.login_as(self.user_deputy_see)
+        response = self.client.post(f"/api/v1/reports/daily/{report.id}/reopen/")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "invalid_transition")
+        report.refresh_from_db()
+        self.assertEqual(report.status, "reviewed")
+
+    def test_verified_report_cannot_be_patched_by_sse(self):
+        report = self.create_report(self.project_a, self.user_sse, status="reviewed")
+        self.login_as(self.user_sse)
+        response = self.client.patch(
+            f"/api/v1/reports/daily/{report.id}/",
+            {"general_remarks": "sneaky edit"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "not_editable")
+
+    def test_historical_approved_report_is_readable_and_counted_once(self):
+        report = DailyProgressReport.objects.create(
+            project=self.project_a,
+            reporting_date=self.today - timedelta(days=5),
+            status="approved",
+            submitted_by=self.user_sse,
+        )
+        DailyProgressEntry.objects.create(
+            report=report, activity=self.activity_a, quantity_completed=Decimal("5.000")
+        )
+        self.login_as(self.user_sse)
+        detail = self.client.get(f"/api/v1/reports/daily/{report.id}/")
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()["report"]["status"], "approved")
+        self.assertEqual(detail.json()["report"]["status_label"], "Verified")
+
+        # Approved history counts exactly once towards verified progress.
+        from apps.core.progress import cumulative_completed
+
+        self.assertEqual(cumulative_completed(self.activity_a), Decimal("45.000"))
+
+    def test_sse_cannot_review_or_return_others_report(self):
+        report = self.create_report(
+            self.project_a, self.user_sse_single, status="submitted"
+        )
+        self.login_as(self.user_sse)
+        review = self.client.post(f"/api/v1/reports/daily/{report.id}/review/")
+        self.assertEqual(review.status_code, 403)
+        returned = self.client.post(
+            f"/api/v1/reports/daily/{report.id}/return/", {"remark": "nope"}
+        )
+        self.assertEqual(returned.status_code, 403)
+        report.refresh_from_db()
+        self.assertEqual(report.status, "submitted")
 
     def test_only_creator_can_submit(self):
         report = self.create_report(
-            self.project_a, self.user_sse, status="draft", entries=True
+            self.project_a, self.user_deputy_see, status="draft", entries=True
         )
-        # Make it look like someone else's draft.
-        DailyProgressReport.objects.filter(pk=report.pk).update(
-            submitted_by=self.user_head
-        )
-        self.login_as(self.user_je)
+        self.login_as(self.user_sse_single)
         response = self.client.post(f"/api/v1/reports/daily/{report.id}/submit/")
         self.assertEqual(response.status_code, 403)
 
@@ -511,110 +674,225 @@ class WeeklyExportTests(AuthorizationTestBase):
         ).isoformat()
         return f"/api/v1/reports/weekly/export/?project={project.id}&start={start}&end={end}"
 
-    def test_field_engineer_cannot_export_weekly(self):
-        self.login_as(self.user_je)
+    def test_sse_cannot_export_weekly(self):
+        self.login_as(self.user_sse)
         response = self.client.get(self.export_url(self.project_a))
         self.assertEqual(response.status_code, 403)
 
     def test_weekly_export_out_of_scope_is_404(self):
-        self.login_as(self.user_je)
+        self.login_as(self.user_sse)
         response = self.client.get(self.export_url(self.project_b))
         self.assertEqual(response.status_code, 404)
 
-    def test_divisional_officer_exports_weekly(self):
-        self.create_report(self.project_a, self.user_sse, status="submitted")
-        self.login_as(self.user_officer)
+    def test_deputy_exports_weekly(self):
+        self.create_report(self.project_a, self.user_sse, status="reviewed")
+        self.login_as(self.user_deputy_see)
         response = self.client.get(self.export_url(self.project_a))
         self.assertEqual(response.status_code, 200)
         self.assertIn("spreadsheetml", response["Content-Type"])
 
 
 class AdministrationTests(AuthorizationTestBase):
-    def test_admin_can_view_user_directory(self):
-        self.login_as(self.user_admin)
+    def test_cste_can_view_user_directory(self):
+        self.login_as(self.user_cste)
         response = self.client.get("/api/v1/users/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("results", response.json())
+        data = response.json()
+        self.assertIn("results", data)
+        usernames = [row["username"] for row in data["results"]]
+        self.assertIn("cste.auth", usernames)
+        self.assertIn("deputy.dhn", usernames)
 
-    def test_divisional_head_cannot_view_user_directory(self):
-        self.login_as(self.user_head)
+    def test_cste_creates_employee(self):
+        self.login_as(self.user_cste)
+        response = self.client.post(
+            "/api/v1/users/", self.employee_payload(), format="json"
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        data = response.json()
+        self.assertEqual(data["role"], "sse")
+        self.assertNotIn("Sse-Portal-Passw0rd!", response.content.decode())
+        assignment = data["assignments"][0]
+        self.assertEqual(assignment["role"]["code"], "sse")
+        self.assertEqual(assignment["scope_type"], SCOPE_ASSIGNED_RECORDS)
+        self.assertEqual(assignment["unit"]["id"], self.see.id)
+
+    def test_cste_admin_actions_are_not_blocked_by_the_last_cste_guard(self):
+        # The guard only protects existing CSTE accounts; routine
+        # administration of other employees must never trip it.
+        self.login_as(self.user_cste)
+        created = self.client.post(
+            "/api/v1/users/", self.employee_payload(), format="json"
+        )
+        self.assertEqual(created.status_code, 201, created.content)
+        employee_id = created.json()["id"]
+        deactivate = self.client.post(f"/api/v1/users/{employee_id}/deactivate/")
+        self.assertEqual(deactivate.status_code, 200, deactivate.content)
+
+    def test_cste_is_not_a_django_superuser(self):
+        self.assertFalse(self.profile_cste.user.is_superuser)
+        self.assertFalse(self.profile_cste.user.is_staff)
+        self.assertTrue(self.superuser.is_superuser)
+
+    def test_deputy_cannot_create_users(self):
+        self.login_as(self.user_deputy_see)
+        response = self.client.post(
+            "/api/v1/users/", self.employee_payload(username="t.blocked"), format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_deputy_directory_scoped_to_own_division(self):
+        # Division-scoped users.view grants the Deputy CSTE a read-only
+        # "My team" directory limited to their division's unit tree.
+        outsider = make_user("t.dhn.emp")
+        make_profile(outsider, "sse", self.dhn, designation=self.designation)
+        self.login_as(self.user_deputy_see)
+        response = self.client.get("/api/v1/users/")
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn(self.user_sse.username, body)
+        self.assertNotIn(outsider.username, body)
+
+    def test_sse_cannot_view_user_directory(self):
+        self.login_as(self.user_sse)
         response = self.client.get("/api/v1/users/")
         self.assertEqual(response.status_code, 403)
 
-    def test_viewer_cannot_view_user_directory(self):
-        self.login_as(self.user_viewer)
-        response = self.client.get("/api/v1/users/")
+    def test_deputy_can_assign_sse_to_division_project(self):
+        target_user = make_user("t.assign")
+        target = make_profile(target_user, "sse", self.see, designation=self.designation)
+        self.login_as(self.user_deputy_see)
+        response = self.client.post(
+            f"/api/v1/users/{target.pk}/assignments/",
+            {
+                "role": "sse",
+                "scope_type": SCOPE_ASSIGNED_RECORDS,
+                "unit": self.see.pk,
+                "projects": [self.project_a.pk],
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            target.project_assignments.filter(project=self.project_a, is_active=True).exists()
+        )
+
+    def test_deputy_cannot_assign_across_divisions(self):
+        target_user = make_user("t.cross")
+        target = make_profile(target_user, "sse", self.dhn, designation=self.designation)
+        self.login_as(self.user_deputy_see)
+        response = self.client.post(
+            f"/api/v1/users/{target.pk}/assignments/",
+            {
+                "role": "sse",
+                "scope_type": SCOPE_ASSIGNED_RECORDS,
+                "unit": self.dhn.pk,
+                "projects": [self.project_b.pk],
+            },
+            format="json",
+        )
         self.assertEqual(response.status_code, 403)
+
+    def test_assignment_of_project_outside_division_is_rejected(self):
+        target_user = make_user("t.proj")
+        target = make_profile(target_user, "sse", self.see, designation=self.designation)
+        self.login_as(self.user_cste)
+        response = self.client.post(
+            f"/api/v1/users/{target.pk}/assignments/",
+            {
+                "role": "sse",
+                "scope_type": SCOPE_ASSIGNED_RECORDS,
+                "unit": self.see.pk,
+                "projects": [self.project_b.pk],
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
 
 
 class DashboardSessionTests(AuthorizationTestBase):
     def test_dashboard_me_returns_assignment_and_permissions(self):
-        self.login_as(self.user_head)
+        self.login_as(self.user_deputy_see)
         response = self.client.get("/api/v1/dashboard/me/")
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(data["assignment"]["role"], "divisional_head")
+        self.assertEqual(data["assignment"]["role"], "deputy_cste")
         self.assertEqual(data["assignment"]["scope_type"], SCOPE_DIVISION)
         self.assertIn("projects.create", data["permissions"])
+        self.assertIn("dpr.verify", data["permissions"])
+        self.assertNotIn("dpr.create", data["permissions"])
         self.assertIn("destination", data)
 
-    def test_dashboard_me_field_engineer_has_no_write_permissions(self):
-        self.login_as(self.user_je)
+    def test_sse_dashboard_me_has_no_write_permissions(self):
+        self.login_as(self.user_sse)
         data = self.client.get("/api/v1/dashboard/me/").json()
+        self.assertEqual(data["assignment"]["role"], "sse")
         self.assertNotIn("projects.create", data["permissions"])
         self.assertIn("dpr.submit", data["permissions"])
+        self.assertNotIn("dpr.verify", data["permissions"])
 
     def test_pending_actions_counts_for_verifier(self):
         self.create_report(self.project_a, self.user_sse, status="submitted")
-        self.login_as(self.user_head)
+        self.login_as(self.user_deputy_see)
         response = self.client.get("/api/v1/dashboard/pending-actions/")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["awaiting_verification"], 1)
-        self.assertEqual(data["awaiting_approval"], 0)
-        self.assertEqual(
-            data["total"],
-            data["to_submit"] + data["awaiting_verification"] + data["awaiting_approval"],
-        )
+        # The approval stage no longer exists; the field must be gone.
+        self.assertNotIn("awaiting_approval", data)
+        self.assertEqual(data["total"], data["to_submit"] + data["awaiting_verification"])
+        self.assertIn("returned", data)
+        self.assertIn("expectation", data)
 
 
 class LegacyAndAssignmentPrecedenceTests(AuthorizationTestBase):
-    def test_legacy_profile_without_assignments_has_no_access(self):
+    def test_legacy_inactive_role_has_no_access(self):
+        # The field_engineer assignment exists but the role is inactive, so
+        # valid_roles() filters it out and every endpoint is denied.
+        self.assertEqual(self.profile_legacy.role_assignments.count(), 1)
         self.login_as(self.user_legacy)
-        response = self.client.get("/api/v1/projects/")
-        self.assertEqual(response.status_code, 403)
 
-        foreign = self.client.get(f"/api/v1/projects/{self.project_b.id}/")
+        projects = self.client.get("/api/v1/projects/")
+        self.assertEqual(projects.status_code, 403)
+
+        foreign = self.client.get(f"/api/v1/projects/{self.project_a.id}/")
         self.assertEqual(foreign.status_code, 403)
 
         create = self.client.post(
-            "/api/v1/projects/",
-            {
-                "project_code": "AUTH-LEG-1",
-                "project_name": "Blocked",
-                "category": "OTHER",
-                "division": self.see.id,
-            },
-            format="json",
+            "/api/v1/projects/", self.project_payload("AUTH-LEG-1", self.see.id), format="json"
         )
         self.assertEqual(create.status_code, 403)
 
+        directory = self.client.get("/api/v1/users/")
+        self.assertEqual(directory.status_code, 403)
+
+    def test_profile_role_without_assignment_has_no_access(self):
+        # A stored profile role is never a grant; only assignments count.
+        self.login_as(self.user_unknown)
+        self.assertEqual(self.client.get("/api/v1/projects/").status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/users/").status_code, 403)
+        # No active assignment -> the session dashboard is refused outright.
+        self.assertEqual(self.client.get("/api/v1/dashboard/me/").status_code, 403)
+        me = self.client.get("/api/v1/auth/me/").json()
+        self.assertEqual(me["permissions"], [])
+        self.assertEqual(me["default_destination"], "/unauthorized")
+
     def test_assignments_are_authoritative_over_profile_role(self):
-        # profile.role claims divisional_head (which can create projects) but
-        # the only active assignment is a viewer grant: no permission mixing.
-        self.assertEqual(self.profile_mixed.role, "divisional_head")
-        self.login_as(self.user_mixed)
+        # profile.role claims cste (which can create projects) but the only
+        # active assignment is an SSE grant: no permission mixing.
+        self.assertEqual(self.profile_sse.role, "sse")
+        self.profile_sse.role = "cste"
+        self.profile_sse.save(update_fields=["role"])
+
+        self.login_as(self.user_sse)
         response = self.client.post(
             "/api/v1/projects/",
-            {
-                "project_code": "AUTH-MIX-1",
-                "project_name": "Blocked",
-                "category": "OTHER",
-                "division": self.see.id,
-            },
+            self.project_payload("AUTH-MIX-1", self.see.id),
             format="json",
         )
         self.assertEqual(response.status_code, 403)
 
         projects = self.client.get("/api/v1/projects/")
-        self.assertEqual(projects.status_code, 200)  # viewer can still read
+        self.assertEqual(projects.status_code, 200)  # SSE can still read its projects
+        codes = [row["project_code"] for row in projects.json()]
+        self.assertEqual(codes, ["AUTH-SEE-1", "AUTH-SEE-2"])

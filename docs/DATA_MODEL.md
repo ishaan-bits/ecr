@@ -53,17 +53,17 @@ Samastipur, DDU) plus HQ project unit.
 | --- | --- |
 | `user` | OneToOne → `auth.User`, nullable (directory rows without login) |
 | `display_name`, `employee_code` | |
-| `role` | legacy display field, never an access grant |
+| `role` | display mirror of the primary assignment; new accounts use `cste` \| `deputy_cste` \| `sse` (choices set by `organisation.0003`), default still `viewer` for legacy directory rows. Never an access grant |
 | `designation`, `unit`, `section` | posting metadata, separate from authority |
 | `email`, `phone`, `must_change_password` | contact and first-sign-in state; nonblank employee codes must be unique |
 | `admin_manager`, `functional_manager` | self FKs (reporting lines) |
 | `is_active` | inactive profiles cannot authenticate |
 
 ### accounts (Django `auth.User` + profile)
-- `ApplicationRole` stores enabled software roles. `RolePermission` links a unique permission code to a role.
+- `ApplicationRole` stores enabled software roles. `RolePermission` links a unique permission code to a role. Three roles are active — `cste` (zone), `deputy_cste` (division), `sse` (assigned records); the nine legacy roles are deactivated by `accounts.0007_three_tier_roles` and retained for history.
 - `UserRoleAssignment` joins profile, role and jurisdiction (unit or project when required), dates, primary/active state and assigning user. Closed assignments remain available for history. The current selection lives in the server session.
-- `ProjectAssignment` maintains a dated employee/project responsibility, unique per pair. Role grants retain historical access changes. See [Access control](ACCESS_CONTROL.md).
-- Migration order: `organisation.0002`, `accounts.0001`–`0006` and `reporting.0001`–`0003`. Existing projects, activities, reports and entries are retained. Old synthetic shared-login fixtures are retired.
+- `ProjectAssignment` maintains a dated employee/project responsibility, unique per pair. For an SSE this is the `assigned_records` link: the grant names the division, and each `ProjectAssignment` row (role label = the SSE role) names one project the SSE may record against. Re-assigning projects merges into the existing grant rather than duplicating it. See [Access control](ACCESS_CONTROL.md).
+- Migration order: `organisation.0002`–`0003`, `accounts.0001`–`0007` and `reporting.0001`–`0004`. Existing projects, activities, reports and entries are retained. Old synthetic shared-login fixtures are retired.
 
 ### contractors.Contractor
 `agency_name`, `agency_code`, `contact_person`, `contact_info`,
@@ -110,12 +110,18 @@ Quantities are only ever aggregated **within** a unit.
 | `railway_site_supervisor`, `agency_site_supervisor` | defaults from project |
 | `contractor` | FK, nullable |
 | `general_remarks`, `constraints` | free text |
-| `status` | `draft` \| `submitted` \| `reviewed` (verified) \| `returned` \| `approved` |
-| `reviewer_remark` | most recent correction reason; transitions recorded in audit history |
+| `status` | `draft` \| `submitted` \| `reviewed` \| `returned` \| `approved` (historical only). Display labels (`reporting.0004`, `StatusBadge`): Draft · Pending review · Verified · Returned for correction · Verified |
+| `reviewer_remark` | most recent correction reason (1–400 chars, mandatory on return); transitions recorded in audit history |
 | `submitted_at` | set on submit |
 | `is_editable` | true only for `draft` and `returned` |
 
-Only `submitted`, `reviewed` and `approved` reports contribute to progress figures.
+**Verified vs reported:** official totals (dashboards, weekly report, exports,
+`latest_report_date`) count only `reviewed` and `approved` — the
+`VERIFIED_STATUSES` policy in `apps/core/progress.py`. `submitted` is added
+only for operational previews (`REPORTED_STATUSES`): over-completion
+validation, Excel reconciliation/opening, report expectation and manpower.
+Drafts and returned reports never contribute. There is no approval stage, so
+no endpoint can set `approved` any more.
 
 ### reporting.DailyProgressEntry
 | Field | Notes |
@@ -165,6 +171,10 @@ Activity History screen and `/monitoring/history/`.
 
 All progress figures are computed on read by `apps/core/progress.py`:
 
+- status policy — `VERIFIED_STATUSES = (reviewed, approved)` for official
+  totals, `REPORTED_STATUSES = (submitted, reviewed, approved)` for
+  operational previews (a report is in exactly one status, so nothing is
+  double counted)
 - `opening_before(date)` — opening balance from `opening_reference_date`
 - `progress_before(activity, date)` — opening + eligible entries `< date`
 - `weekly report` — opening before the period + entries inside the period

@@ -11,7 +11,6 @@ from rest_framework.response import Response
 
 from apps.accounts import access
 from apps.accounts.permissions import (
-    DPR_APPROVE,
     DPR_CREATE,
     DPR_EDIT_OWN_DRAFT,
     DPR_RETURN,
@@ -83,7 +82,9 @@ def daily_report_list(request):
     if project:
         qs = qs.filter(project_id=project)
     report_status = request.query_params.get("status")
-    if report_status:
+    if report_status == "verified":
+        qs = qs.filter(status__in=("reviewed", "approved"))
+    elif report_status:
         qs = qs.filter(status=report_status)
     date_from = _parse_date_param(request.query_params.get("date_from"), "date_from")
     date_to = _parse_date_param(request.query_params.get("date_to"), "date_to")
@@ -103,8 +104,11 @@ def daily_report_list(request):
     if request.query_params.get('queue') == 'drafts':
         qs = qs.filter(submitted_by=request.user, status__in=EDITABLE_REPORT_STATUSES)
     if request.query_params.get('queue') == 'review':
-        code = DPR_APPROVE if report_status == 'reviewed' else DPR_VERIFY
-        qs = access.filter_reports(qs.exclude(submitted_by=request.user), profile, code)
+        qs = access.filter_reports(
+            qs.exclude(submitted_by=request.user).filter(status="submitted"),
+            profile,
+            DPR_VERIFY,
+        )
     may_edit = access.can_any(profile, DPR_EDIT_OWN_DRAFT)
 
     try:
@@ -327,11 +331,13 @@ def daily_report_detail(request, pk):
 @api_view(["POST"])
 @transaction.atomic
 def daily_report_transition(request, pk, target):
-    """Status transitions: submit / review / approve / return / reopen.
+    """Status transitions for the three-tier workflow.
 
-    Each transition is gated by its own permission code on the report's
-    project, and verification/approval/return are never allowed on your
-    own submission (no self-verification).
+    Draft/returned -> submit (SSE) -> pending review ->
+    review (Deputy CSTE verifies, final) or return for correction.
+
+    Verification is final: the historical approve/reopen endpoints remain
+    for compatibility but can no longer move a report.
     """
     report = _get_report(request, pk)
     if report is None:
@@ -340,11 +346,17 @@ def daily_report_transition(request, pk, target):
     allowed = {
         "submit": ({"draft", "returned"}, "submitted", DPR_SUBMIT),
         "review": ({"submitted"}, "reviewed", DPR_VERIFY),
-        "approve": ({"reviewed"}, "approved", DPR_APPROVE),
-        "return": ({"submitted", "reviewed"}, "returned", DPR_RETURN),
-        "reopen": ({"reviewed"}, "draft", DPR_VERIFY),
+        "return": ({"submitted"}, "returned", DPR_RETURN),
     }
     if target not in allowed:
+        if target in ("approve", "reopen"):
+            return Response(
+                {
+                    "error": "invalid_transition",
+                    "detail": "This workflow has no approval stage; verified reports are final.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(
             {"error": "invalid_transition", "detail": "Unknown status transition."},
             status=status.HTTP_400_BAD_REQUEST,
@@ -384,17 +396,17 @@ def daily_report_transition(request, pk, target):
             )
         report.submitted_by = request.user
         report.submitted_at = timezone.now()
-    elif is_own and target in ("review", "approve", "return", "reopen"):
-        # No self-verification / self-approval / self-return.
+    elif is_own and target in ("review", "return"):
+        # No self-verification or self-return.
         return Response(
             {
                 "error": "permission_denied",
-                "detail": "You cannot review, approve or return your own submission.",
+                "detail": "You cannot review or return your own submission.",
             },
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    if target in ('return', 'reopen'):
+    if target == "return":
         remark = request.data.get('remark')
         if not isinstance(remark, str) or not remark.strip() or len(remark) > 400:
             raise ValidationError('Provide a correction remark (1–400 characters).')
@@ -405,9 +417,7 @@ def daily_report_transition(request, pk, target):
     action_labels = {
         "submit": "submitted",
         "review": "verified",
-        "approve": "approved",
         "return": "returned for correction",
-        "reopen": "reopened as draft",
     }
     log_audit(
         request,
@@ -416,7 +426,7 @@ def daily_report_transition(request, pk, target):
         entity_id=report.id,
         action=target,
         summary=f"Daily progress for {report.project.project_code} on {report.reporting_date} {action_labels[target]}"
-                + (f': {report.reviewer_remark}' if target in ('return', 'reopen') else ''),
+                + (f': {report.reviewer_remark}' if target == 'return' else ''),
     )
     return Response(report_payload(report))
 

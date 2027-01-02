@@ -60,10 +60,10 @@ const cellInputClass =
 const WIZARD_STEPS = [
   { n: 1, label: "Upload" },
   { n: 2, label: "Review" },
-  { n: 3, label: "Confirm" },
+  { n: 3, label: "Submit" },
 ] as const;
 
-/** Compact "1 Upload · 2 Review · 3 Confirm" progress line. */
+/** Compact "1 Upload · 2 Review · 3 Submit" progress line. */
 export function StepIndicator({ current }: { current: 1 | 2 | 3 }) {
   return (
     <ol
@@ -102,6 +102,7 @@ export function ReviewStep({ batchId, onExit }: Props) {
   const [confirming, setConfirming] = React.useState(false);
   const [initOpening, setInitOpening] = React.useState(false);
   const [result, setResult] = React.useState<ExcelConfirmResult | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
   const [highlightRow, setHighlightRow] = React.useState<string | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -128,14 +129,20 @@ export function ReviewStep({ batchId, onExit }: Props) {
     }
   }
 
-  async function confirmImport() {
+  async function confirmImport(submit: boolean) {
     setConfirming(true);
     setActionError(null);
     try {
       const outcome = await api.post<ExcelConfirmResult>(`/reports/excel/${batchId}/confirm/`, {
+        submit,
         initialize_opening: initOpening,
       });
       setResult(outcome);
+      setNotice(
+        submit
+          ? "Submitted for review — your Deputy CSTE will verify these reports."
+          : "Saved as drafts — find them under My reports → Drafts.",
+      );
       queryClient.invalidateQueries({ queryKey: ["excel-history"] });
       queryClient.invalidateQueries({ queryKey: ["daily-reports"] });
     } catch (caught) {
@@ -150,6 +157,21 @@ export function ReviewStep({ batchId, onExit }: Props) {
     } finally {
       setConfirming(false);
     }
+  }
+
+  /** Two-step confirm: save drafts, or submit the selected dates for review. */
+  function runConfirm(submit: boolean): void {
+    if (!preview) return;
+    const selected = preview.period.days.filter((day) => day.selected);
+    if (submit) {
+      const dates = selected.map((day) => formatDate(day.date)).join(", ");
+      const noun = selected.length === 1 ? "daily report" : "daily reports";
+      const question = `Submit ${selected.length} ${noun} for ${dates}? They will go to your Deputy CSTE for review.`;
+      if (!window.confirm(question)) return;
+    } else if (!window.confirm("Save these reports as drafts? You can submit them later.")) {
+      return;
+    }
+    void confirmImport(submit);
   }
 
   async function cancelImport() {
@@ -226,6 +248,14 @@ export function ReviewStep({ batchId, onExit }: Props) {
                   : ""}
                 .
               </p>
+              {notice ? (
+                <p
+                  role="status"
+                  className="mt-3 rounded-md border border-[#c9e7d5] bg-[#edf8f1] px-3 py-2 text-[12.5px] text-[#18794e]"
+                >
+                  {notice}
+                </p>
+              ) : null}
               <ul className="mt-3 divide-y divide-[#eef1f4] rounded-md border border-border">
                 {result.reports.map((report) => (
                   <li key={report.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[12.5px]">
@@ -323,7 +353,8 @@ export function ReviewStep({ batchId, onExit }: Props) {
         pending={pending || confirming}
         initOpening={initOpening}
         onInitOpeningChange={setInitOpening}
-        onConfirm={() => void confirmImport()}
+        onSaveDrafts={() => runConfirm(false)}
+        onSubmit={() => runConfirm(true)}
         onCancel={() => void cancelImport()}
         onExit={onExit}
       />
@@ -372,7 +403,8 @@ function ActionBar({
   pending,
   initOpening,
   onInitOpeningChange,
-  onConfirm,
+  onSaveDrafts,
+  onSubmit,
   onCancel,
   onExit,
 }: {
@@ -380,7 +412,8 @@ function ActionBar({
   pending: boolean;
   initOpening: boolean;
   onInitOpeningChange: (value: boolean) => void;
-  onConfirm: () => void;
+  onSaveDrafts: () => void;
+  onSubmit: () => void;
   onCancel: () => void;
   onExit: () => void;
 }) {
@@ -467,13 +500,23 @@ function ActionBar({
         </Button>
         <Button
           type="button"
+          variant="outline"
           size="sm"
-          onClick={onConfirm}
+          onClick={onSaveDrafts}
+          disabled={!canConfirm}
+          title={errors > 0 ? "Resolve blocking issues first" : undefined}
+        >
+          Save as drafts
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          onClick={onSubmit}
           disabled={!canConfirm}
           title={errors > 0 ? "Resolve blocking issues first" : undefined}
         >
           <CheckCircle2 className="size-4" />
-          {pending ? "Working…" : "Confirm import"}
+          {pending ? "Working…" : "Submit for review"}
         </Button>
       </div>
 

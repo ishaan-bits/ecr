@@ -15,8 +15,12 @@ import { Panel } from "@/components/shared/Panel";
 import { Toolbar, SelectControl, EmptyState, LoadingRows } from "@/components/shared/Controls";
 import { DataTable, TableShell, TextCell, NumericCell } from "@/components/shared/Table";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { Button } from "@/components/ui/button";
-import type { Option } from "@/lib/api/types";
+import { Button, buttonVariants } from "@/components/ui/button";
+import type { DashboardMetrics, HeadquartersDashboard, Option } from "@/lib/api/types";
+
+type HeadquartersDashboardPayload = Omit<HeadquartersDashboard, "metrics"> & {
+  metrics: DashboardMetrics & { pending_verification: number };
+};
 
 export default function HeadquartersDashboardPage() {
   const router = useRouter();
@@ -43,7 +47,7 @@ export default function HeadquartersDashboardPage() {
     [divisionsData],
   );
 
-  const dashboard = data;
+  const dashboard = data as HeadquartersDashboardPayload | undefined;
 
   if (!allowed) {
     return (
@@ -75,8 +79,8 @@ export default function HeadquartersDashboardPage() {
         title="Headquarters dashboard"
         subtitle={
           <>
-            Signal and Telecommunication Department
-            <br className="hidden sm:block" /> East Central Railway · Hajipur
+            East Central Railway · Signal and Telecommunication
+            <br className="hidden sm:block" /> Hajipur
           </>
         }
         actions={
@@ -95,6 +99,14 @@ export default function HeadquartersDashboardPage() {
               <RefreshCw className={cn("size-3.5", isFetching && "animate-spin")} />
               Refresh
             </Button>
+            {can("weekly.export") && (
+              <Link
+                href="/portal/reports?tab=weekly"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Export report
+              </Link>
+            )}
           </>
         }
       />
@@ -197,17 +209,10 @@ export default function HeadquartersDashboardPage() {
                 href: "/portal/projects?overdue=1",
               },
               {
-                label: "Pending reports",
-                value: formatNumber(dashboard.metrics.reports_pending),
-                hint: `${dashboard.metrics.reports_submitted} of ${dashboard.metrics.reports_expected} submitted`,
-                tone: dashboard.metrics.reports_pending > 0 ? "warning" : "success",
-                href: "/portal/reports/daily",
-              },
-              {
-                label: "On hold",
-                value: formatNumber(dashboard.metrics.on_hold_projects),
-                tone: dashboard.metrics.on_hold_projects > 0 ? "warning" : "neutral",
-                href: "/portal/projects?status=on_hold",
+                label: "Pending verification",
+                value: formatNumber(dashboard.metrics.pending_verification),
+                tone: dashboard.metrics.pending_verification > 0 ? "info" : "neutral",
+                hint: "awaiting Deputy CSTE",
               },
             ]}
           />
@@ -227,7 +232,7 @@ export default function HeadquartersDashboardPage() {
                     "Completed",
                     "Delayed",
                     "Progress",
-                    "Latest report",
+                    "Latest verified DPR",
                   ]}
                 >
                   {isLoading ? (
@@ -273,8 +278,16 @@ export default function HeadquartersDashboardPage() {
             </Panel>
 
             <Panel
-              title="Projects requiring attention"
+              title="Needs attention"
               description="Overdue targets, held work and near-term completions"
+              actions={
+                <Link
+                  href="/portal/monitoring/deadlines"
+                  className="inline-flex items-center gap-1 text-[12.5px] font-medium text-primary hover:underline"
+                >
+                  View all <ArrowRight className="size-3.5" />
+                </Link>
+              }
               flush
             >
               <TableShell className="border-0" maxHeight="320px">
@@ -286,7 +299,7 @@ export default function HeadquartersDashboardPage() {
                       </td>
                     </tr>
                   ) : (
-                    dashboard.attention.map((row) => (
+                    dashboard.attention.slice(0, 5).map((row) => (
                       <tr key={row.id} className="border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]">
                         <td className="px-3 py-2.5 pl-4">
                           <Link href={`/portal/projects/${row.id}`} className="font-medium text-primary underline-offset-2 hover:underline">

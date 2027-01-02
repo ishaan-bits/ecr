@@ -220,12 +220,9 @@ export default function OrganisationPage() {
             official railway designations.
           </p>
           <ul className="space-y-1 text-[12.5px]">
-            <li className="flex justify-between gap-2"><span>Headquarters Executive</span><span className="text-muted-foreground">Zone-wide view</span></li>
-            <li className="flex justify-between gap-2"><span>Headquarters Officer</span><span className="text-muted-foreground">All divisions</span></li>
-            <li className="flex justify-between gap-2"><span>Divisional Officer</span><span className="text-muted-foreground">Own division</span></li>
-            <li className="flex justify-between gap-2"><span>Project Officer</span><span className="text-muted-foreground">Assigned projects</span></li>
-            <li className="flex justify-between gap-2"><span>Field Engineer</span><span className="text-muted-foreground">Daily reporting</span></li>
-            <li className="flex justify-between gap-2"><span>Read-only Viewer</span><span className="text-muted-foreground">No edits</span></li>
+            <li className="flex justify-between gap-2"><span>CSTE</span><span className="text-muted-foreground">Zonal monitoring and administration</span></li>
+            <li className="flex justify-between gap-2"><span>Deputy CSTE</span><span className="text-muted-foreground">Divisional projects and DPR review</span></li>
+            <li className="flex justify-between gap-2"><span>SSE</span><span className="text-muted-foreground">Daily progress entry for assigned projects</span></li>
           </ul>
         </Panel>
         <Panel title="What is configurable">

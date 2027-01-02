@@ -13,16 +13,9 @@ import { Button } from "@/components/ui/button";
 // explicitly configured for that deployment (never by default).
 const demoPassword = process.env.NEXT_PUBLIC_DEMO_PASSWORD || undefined;
 const demoAccounts = [
-  ["demo.je.see", "JE · Sonpur ABS"],
-  ["demo.je.dhn", "JE · Dhanbad OFC"],
-  ["demo.sse.see", "SSE · Sonpur ABS"],
-  ["demo.dste.see", "DSTE · Sonpur"],
-  ["demo.srdste.see", "Sr. DSTE · Sonpur"],
-  ["demo.srdste.dnr", "Sr. DSTE · Danapur"],
-  ["demo.pcste", "PCSTE · Headquarters"],
-  ["demo.hq", "Dy. CSTE · Headquarters"],
-  ["demo.viewer", "Viewer · Sonpur"],
-  ["demo.admin", "System administrator"],
+  ["demo.cste", "CSTE · Headquarters"],
+  ["demo.dycste.see", "Deputy CSTE · Sonpur"],
+  ["demo.sse.see.01", "SSE · Sonpur"],
 ];
 
 /** Understated railway track geometry — original line art, low opacity. */
@@ -275,7 +268,7 @@ export function LoginScreen() {
                 aria-describedby={usernameMissing ? "username-error" : undefined}
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
-                placeholder="e.g. ECR12345 or demo.je.see"
+                placeholder="e.g. ECR12345 or demo.sse.see.01"
                 className="h-10 w-full rounded-md border border-border-strong bg-white px-3 text-[13.5px] transition-colors duration-150 placeholder:text-[#8a97a4] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
               />
               {usernameMissing ? (

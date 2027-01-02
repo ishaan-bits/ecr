@@ -3,19 +3,22 @@ from django.db import models
 
 from apps.core.models import DemoTaggedModel, TimeStampedModel
 
+# User-facing workflow: Draft -> Pending review -> Verified / Returned.
+# Internal values are unchanged for compatibility with existing rows;
+# "approved" is a historical alias that presents as Verified.
 REPORT_STATUSES = [
     ("draft", "Draft"),
-    ("submitted", "Submitted"),
+    ("submitted", "Pending review"),
     ("reviewed", "Verified"),
-    ("approved", "Approved"),
-    ("returned", "Returned for Correction"),
+    ("approved", "Verified"),
+    ("returned", "Returned for correction"),
 ]
 
 EDITABLE_REPORT_STATUSES = ("draft", "returned")
 
-# Statuses that represent finalised progress for calculation purposes.
-# (documented in docs/ASSUMPTIONS.md: submitted, verified and approved all
-# contribute exactly once each; drafts and returns never do.)
+# Statuses that represent filed/finalised reports for reconciliation purposes
+# (an Excel import must not silently overwrite a filed report).
+# Official progress calculations use core.progress.VERIFIED_STATUSES only.
 FINALISED_REPORT_STATUSES = ("submitted", "reviewed", "approved")
 
 

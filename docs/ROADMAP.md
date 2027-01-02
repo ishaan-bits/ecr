@@ -7,28 +7,31 @@ Nothing here is committed work; it is the recommended sequence.
 
 - Landing page, HQ dashboard, five divisional dashboards, hierarchy screen.
 - Project/activity management with create/edit forms.
-- Daily progress entry sheet with draft → submit → review → return workflow.
-- Automatic progress calculations (opening balance, weekly, indicative).
+- **Three-tier reporting workflow** — CSTE / Deputy CSTE / SSE roles, SSE
+  draft → submit → Pending review → Deputy verify or return-with-remark, no
+  approval stage, per-role navigation and the Deputy review queue
+  (`/portal/reports/review`, sidebar count pill).
+- Daily progress entry sheet with verified-vs-reported figures
+  (`previously_completed` / `pending_quantity`) and over-completion
+  confirmation.
+- Automatic progress calculations (opening balance, weekly, indicative) on
+  the verified-only policy.
 - Weekly report matrix + Excel export.
-- Employee sessions, nine scoped roles, account lifecycle, password changes, role inspection, assignment history and audit history.
-- Seeded synthetic data, tests, documentation, demo guide.
+- **Excel workbook import** (upload → auto-extract → validate → confirm as
+  drafts or submit for review).
+- Employee sessions, the three scoped roles with account lifecycle, password
+  changes, role inspection, assignment history and audit history.
+- Role migration path from the earlier nine roles (`accounts.0007` +
+  `migrate_three_tier_roles`).
+- Seeded synthetic data (16 three-tier demo accounts), tests, documentation,
+  demo guide.
 
 ## P1 — Hardening for pilot use (2–4 weeks)
 
-1. **Authentication:** formal review, enterprise identity, MFA, account recovery and shared login throttling. Confirm delegation policy, design a permission editor with impact previews and extend transfer history and temporary delegation controls.
-2. ~~**Official DPR workbook import:** obtain `DPR 22.11.2025.xlsx` (or its
-   successor), map columns into `ReportTemplate`/`ReportField`, and build an
-   import + validation path so historical progress lands without retyping.~~
-   **Delivered** — upload → auto-extract → validate → confirm flow for the
-   departmental ABS weekly workbook (`excel_import.*` permissions,
-   `ExcelImportBatch`); see [Excel Import](EXCEL_IMPORT.md). Remaining P1
-   work: confirm the remaining column mappings with the department and
-   register any successor layouts as new templates.
-3. **Notifications & reminders:** daily cut-off reminder to field officers
-   for missing reports; overdue-activity digest to divisional officers;
-   review queue badge for HQ.
-4. **Report approvals:** explicit multi-step sign-off with timestamps and
-   comments instead of the simple review/return transition.
+1. **Authentication:** formal review, enterprise identity, MFA, account recovery and shared login throttling. Confirm the three-tier delegation policy, design a permission editor with impact previews and extend transfer history and temporary delegation controls.
+2. **Excel import follow-up:** confirm the remaining column mappings with the department and register successor layouts as new templates (the ABS weekly flow itself is delivered — see [Excel Import](EXCEL_IMPORT.md)).
+3. **Notifications & reminders:** daily cut-off reminder to SSEs for missing reports; overdue-activity digest to each division's Deputy CSTE; escalate reports left unverified beyond a threshold to the CSTE.
+4. **Verification history:** reviewer, timestamp and remark history on each report so every verify/return decision is reconstructable (Activity History already records the transitions).
 5. **Deployment:** containerise (Dockerfile + compose), switch to
    PostgreSQL, nightly encrypted backups, HTTPS behind the railway intranet
    reverse proxy.

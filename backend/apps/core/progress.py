@@ -8,8 +8,11 @@ Methodology (demonstration level, not an approved railway methodology):
 * Cumulative completed = opening completed quantity
   + sum of eligible daily progress entries recorded after the opening
   balance reference date.
-* Only reports with status "submitted", "reviewed" or "approved" contribute to
-  consolidated totals. Draft and returned reports do not.
+* VERIFIED totals (headquarters monitoring, division dashboards, exports)
+  count only reports with status "reviewed" or "approved". Draft, returned
+  and pending ("submitted") reports never inflate verified progress.
+* REPORTED totals (operational previews: over-completion checks, review
+  queues, pending quantities, manpower) additionally include "submitted"."
 * Remaining = planned quantity - cumulative completed (may be negative when
   a site has reported more than the planned scope; that is surfaced as an
   over-completion flag rather than silently capped).
@@ -30,11 +33,13 @@ from typing import Iterable, Optional
 from django.db.models import F, Prefetch, Q, Sum
 from django.utils import timezone
 
-# Statuses whose entries count towards cumulative progress. Drafts and
-# returned-for-correction reports never contribute. "approved" was added
-# with the verification workflow; it contributes exactly like "reviewed"
-# (a report is only ever in ONE status, so nothing is double counted).
-CONTRIBUTING_STATUSES = ("submitted", "reviewed", "approved")
+# Official monitoring policy — centralised so no caller can drift.
+# A report is only ever in ONE status, so nothing is double counted.
+VERIFIED_STATUSES = ("reviewed", "approved")
+REPORTED_STATUSES = ("submitted", "reviewed", "approved")
+# Back-compat alias: historical callers meant "counts towards totals";
+# under the three-tier workflow that now means verified-only.
+CONTRIBUTING_STATUSES = VERIFIED_STATUSES
 ONE_HUNDRED = Decimal("100")
 
 
@@ -46,7 +51,7 @@ def _as_date(value) -> Optional[date]:
     return value
 
 
-def eligible_entries_queryset(activity, statuses: Iterable[str] = CONTRIBUTING_STATUSES):
+def eligible_entries_queryset(activity, statuses: Iterable[str] = VERIFIED_STATUSES):
     from apps.reporting.models import DailyProgressEntry
 
     return DailyProgressEntry.objects.filter(
@@ -60,7 +65,7 @@ def _opening_cutoff(activity):
     return _as_date(activity.opening_reference_date)
 
 
-def cumulative_completed(activity, as_of: Optional[date] = None, statuses=CONTRIBUTING_STATUSES):
+def cumulative_completed(activity, as_of: Optional[date] = None, statuses=VERIFIED_STATUSES):
     """Opening balance + eligible reported progress up to `as_of` (inclusive)."""
     qs = eligible_entries_queryset(activity, statuses).select_related("report")
     cutoff = _opening_cutoff(activity)
@@ -73,12 +78,12 @@ def cumulative_completed(activity, as_of: Optional[date] = None, statuses=CONTRI
     return opening + (total or Decimal("0"))
 
 
-def progress_before(activity, day: date, statuses=CONTRIBUTING_STATUSES):
+def progress_before(activity, day: date, statuses=VERIFIED_STATUSES):
     """Cumulative completed strictly before `day` (used as 'previously completed')."""
     return cumulative_completed(activity, as_of=day - timedelta(days=1), statuses=statuses)
 
 
-def period_progress(activity, start: date, end: date, statuses=CONTRIBUTING_STATUSES):
+def period_progress(activity, start: date, end: date, statuses=VERIFIED_STATUSES):
     qs = eligible_entries_queryset(activity, statuses).select_related("report")
     cutoff = _opening_cutoff(activity)
     if cutoff is not None:
@@ -90,7 +95,7 @@ def period_progress(activity, start: date, end: date, statuses=CONTRIBUTING_STAT
     return total or Decimal("0")
 
 
-def opening_before_period(activity, start: date, statuses=CONTRIBUTING_STATUSES):
+def opening_before_period(activity, start: date, statuses=VERIFIED_STATUSES):
     """Opening balance + eligible progress strictly before `start`."""
     qs = eligible_entries_queryset(activity, statuses).select_related("report")
     cutoff = _opening_cutoff(activity)
@@ -195,7 +200,7 @@ def dates_between(start: date, end: date) -> list[date]:
 
 
 
-def _eligible_rows(activities, as_of: Optional[date] = None, statuses=CONTRIBUTING_STATUSES):
+def _eligible_rows(activities, as_of: Optional[date] = None, statuses=VERIFIED_STATUSES):
     """Fetch all eligible progress rows for a set of activities in one query.
 
     Returns a list of (activity_id, reporting_date, quantity).
@@ -223,7 +228,7 @@ def _eligible_rows(activities, as_of: Optional[date] = None, statuses=CONTRIBUTI
     return rows
 
 
-def activity_stats_batch(activities, as_of: Optional[date] = None, statuses=CONTRIBUTING_STATUSES) -> dict:
+def activity_stats_batch(activities, as_of: Optional[date] = None, statuses=VERIFIED_STATUSES) -> dict:
     """Compute progress stats for many activities with a bounded number of queries.
 
     Returns {activity_id: stats dict}.

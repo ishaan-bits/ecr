@@ -12,7 +12,7 @@ from typing import Optional
 
 from django.db.models import Prefetch
 
-from apps.core.progress import progress_before
+from apps.core.progress import REPORTED_STATUSES, progress_before
 from apps.projects.models import Project, ProjectActivity
 from apps.reporting.models import DailyProgressReport, EDITABLE_REPORT_STATUSES
 
@@ -48,7 +48,7 @@ def existing_reports(project: Project, dates: list[date], user) -> dict[date, Da
 
 def expected_opening(project: Project, activity: ProjectActivity, start: date) -> Decimal:
     """Opening cumulative the database implies for the reporting week."""
-    return _quantize(progress_before(activity, start)) or Decimal("0.000")
+    return _quantize(progress_before(activity, start, statuses=REPORTED_STATUSES)) or Decimal("0.000")
 
 
 def reconcile(

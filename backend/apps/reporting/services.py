@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.progress import (
-    CONTRIBUTING_STATUSES,
+    REPORTED_STATUSES,
     activity_stats_batch,
     completion_percent,
     progress_before,
@@ -64,6 +64,7 @@ def build_rows(project: Project, reporting_date: date, entries_by_activity=None)
         planned = activity.total_quantity or Decimal("0")
         opening = activity.opening_completed or Decimal("0")
         previously = progress_before(activity, reporting_date)
+        pending = progress_before(activity, reporting_date, statuses=REPORTED_STATUSES) - previously
         entered = entry.quantity_completed if entry is not None else None
         today_value = entered if entered is not None else Decimal("0")
         cumulative = previously + today_value
@@ -78,6 +79,7 @@ def build_rows(project: Project, reporting_date: date, entries_by_activity=None)
                 "total_quantity": float(planned),
                 "opening_completed": float(opening),
                 "previously_completed": float(previously),
+                "pending_quantity": float(pending),
                 "entered_quantity": float(entered) if entered is not None else None,
                 "manpower": entry.manpower if entry is not None else None,
                 "entry_remarks": entry.remarks if entry is not None else "",
@@ -161,7 +163,7 @@ def validate_entries(project: Project, reporting_date: date, raw_entries: list, 
             if activity is None or item["quantity"] is None:
                 continue
             planned = activity.total_quantity or Decimal("0")
-            previously = progress_before(activity, reporting_date)
+            previously = progress_before(activity, reporting_date, statuses=REPORTED_STATUSES)
             cumulative = previously + item["quantity"]
             if planned > 0 and cumulative > planned:
                 over.append(
