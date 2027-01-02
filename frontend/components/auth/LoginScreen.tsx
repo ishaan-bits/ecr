@@ -12,10 +12,37 @@ import { Button } from "@/components/ui/button";
 // build time, so the UI only shows them when NEXT_PUBLIC_DEMO_PASSWORD is
 // explicitly configured for that deployment (never by default).
 const demoPassword = process.env.NEXT_PUBLIC_DEMO_PASSWORD || undefined;
-const demoAccounts = [
-  ["demo.cste", "CSTE · Headquarters"],
-  ["demo.dycste.see", "Deputy CSTE · Sonpur"],
-  ["demo.sse.see.01", "SSE · Sonpur"],
+// Every seeded demonstration account, grouped by the three portal roles.
+const demoAccountGroups: { group: string; accounts: [string, string][] }[] = [
+  {
+    group: "Headquarters",
+    accounts: [["demo.cste", "CSTE · Hajipur"]],
+  },
+  {
+    group: "Deputy CSTE",
+    accounts: [
+      ["demo.dycste.dnr", "Deputy · Danapur"],
+      ["demo.dycste.dhn", "Deputy · Dhanbad"],
+      ["demo.dycste.see", "Deputy · Sonpur"],
+      ["demo.dycste.spj", "Deputy · Samastipur"],
+      ["demo.dycste.ddu", "Deputy · DDU"],
+    ],
+  },
+  {
+    group: "SSE",
+    accounts: [
+      ["demo.sse.dnr.01", "SSE · Danapur 01"],
+      ["demo.sse.dnr.02", "SSE · Danapur 02"],
+      ["demo.sse.dhn.01", "SSE · Dhanbad 01"],
+      ["demo.sse.dhn.02", "SSE · Dhanbad 02"],
+      ["demo.sse.see.01", "SSE · Sonpur 01"],
+      ["demo.sse.see.02", "SSE · Sonpur 02"],
+      ["demo.sse.spj.01", "SSE · Samastipur 01"],
+      ["demo.sse.spj.02", "SSE · Samastipur 02"],
+      ["demo.sse.ddu.01", "SSE · DDU 01"],
+      ["demo.sse.ddu.02", "SSE · DDU 02"],
+    ],
+  },
 ];
 
 /** Understated railway track geometry — original line art, low opacity. */
@@ -82,23 +109,36 @@ export function LoginScreen() {
       <p className="mb-3 mt-1 text-[12.5px] text-muted-foreground">
         Select an account to fill in both sign-in fields.
       </p>
-      <div className="grid grid-cols-2 gap-2">
-        {demoAccounts.map(([name, role]) => (
-          <button
-            key={name}
-            type="button"
-            disabled={busy}
-            aria-pressed={username === name}
-            onClick={() => {
-              setUsername(name);
-              setPassword(demoPassword);
-              setError(null);
-            }}
-            className="rounded-md border border-border bg-white px-2.5 py-2 text-left transition-colors duration-150 hover:border-border-strong hover:bg-[#f8fafc] focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-[#eff6fc]"
-          >
-            <code className="block text-[12px] font-semibold sm:text-[12.5px]">{name}</code>
-            <span className="block text-[11.5px] text-muted-foreground">{role}</span>
-          </button>
+      <div className="max-h-[44vh] space-y-3 overflow-y-auto pr-1 lg:max-h-[38vh]">
+        {demoAccountGroups.map(({ group, accounts }) => (
+          <div key={group}>
+            <div className="mb-1.5 text-[11px] font-medium text-[#495869]">
+              {group}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {accounts.map(([name, role]) => (
+                <button
+                  key={name}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={username === name}
+                  onClick={() => {
+                    setUsername(name);
+                    setPassword(demoPassword);
+                    setError(null);
+                  }}
+                  className="rounded-md border border-border bg-white px-2.5 py-1.5 text-left transition-colors duration-150 hover:border-border-strong hover:bg-[#f8fafc] focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-[#eff6fc]"
+                >
+                  <code className="block truncate text-[11.5px] font-semibold">
+                    {name}
+                  </code>
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {role}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
     </section>

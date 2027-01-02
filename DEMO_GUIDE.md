@@ -4,7 +4,7 @@ From the repository root run `./scripts/setup.sh` for first-time setup, then `./
 
 **Sign-in password: `EcrDemo2026!`** — the login page shows it and offers a *Use password* button; clicking any demo account below fills both fields. This is a shared password for synthetic demo accounts in a public repository; never use it for real employees. `scripts/setup.sh` seeds the same password (override with `ECR_DEMO_PASSWORD`), and `backend/.demo_credentials` (owner-only, gitignored) records what each account received. See [Authentication](docs/AUTHENTICATION.md) for resets.
 
-The seed provisions **16 accounts in three types** — 1 CSTE, 5 Deputy CSTE (one per division) and 10 SSE (two per division). When `NEXT_PUBLIC_DEMO_PASSWORD` is configured, the sign-in picker shows three representative accounts only: **CSTE · Headquarters**, **Deputy CSTE · Sonpur** and **SSE · Sonpur**; all 16 can still be typed in manually.
+The seed provisions **16 accounts in three types** — 1 CSTE, 5 Deputy CSTE (one per division) and 10 SSE (two per division). When `NEXT_PUBLIC_DEMO_PASSWORD` is configured, the sign-in picker lists **all 16 accounts grouped by role** (Headquarters · Deputy CSTE · SSE); any username can also be typed in manually.
 
 ## Accounts
 
