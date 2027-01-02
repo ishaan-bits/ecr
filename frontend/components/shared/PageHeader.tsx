@@ -19,7 +19,7 @@ export function PageHeader({
       {breadcrumbs ? <div className="mb-2 sm:hidden">{breadcrumbs}</div> : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold leading-8 tracking-[-0.01em] text-foreground">
+          <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.01em] text-foreground">
             {title}
           </h1>
           {subtitle ? (
@@ -45,7 +45,7 @@ export function Breadcrumbs({ items }: { items: { label: string; href?: string }
       {items.map((item, index) => (
         <React.Fragment key={`${item.label}-${index}`}>
           {index > 0 ? (
-            <span aria-hidden className="text-[#9aa6b2]">
+            <span aria-hidden className="text-[#a3b3c6]">
               /
             </span>
           ) : null}

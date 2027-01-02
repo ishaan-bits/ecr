@@ -12,7 +12,7 @@
 | Styling | Tailwind CSS v4, shadcn/ui (base-ui preset), lucide-react icons |
 | Data fetching | TanStack React Query v5 over a central `fetch` client |
 | Forms | react-hook-form + zod v4 |
-| Charts | Recharts (manpower trend) |
+| Charts | Recharts-based chart kit (`components/charts/`) + bespoke HTML/SVG bars |
 
 ```
 Browser (Next.js :3000)
@@ -34,6 +34,20 @@ SQLite  ◄── seed_demo command, manage.py test
 | `contractors` | executing agencies with project counts |
 | `projects` | `Project`, `ProjectActivity`, `UnitOfMeasure`, project viewset, dashboards (HQ/division), monitoring (deadlines, manpower, history), user directory, audit log |
 | `reporting` | `DailyProgressReport` + `DailyProgressEntry`, entry-sheet preparation, validation, status transitions, weekly report builder, Excel export, report templates |
+
+### Analytics package — `apps/projects/analytics/`
+
+| File | Responsibility |
+| --- | --- |
+| `views.py` | three thin `GET` views (`overview`, `reporting`, `portfolio` → `/analytics/projects/`): resolve scope, parse params, return the payload |
+| `scoping.py` | `resolve_scope` (401/403/404 rules, zone vs division-required) and `scoped_projects` (division → category → status → project → `visible_project_ids` last) |
+| `ranges.py` | `OVERVIEW_PRESETS` / `REPORTING_PRESETS` and `resolve_range` (Asia/Kolkata day bounds, financial year 1 Apr–31 Mar, `to` clamped to today) |
+| `services.py` | payload builders: `overview` (KPIs, status donut, division progress, reconstructed trend, attention rules), `reporting` (coverage heatmap, workflow, division table, SSE performance), `projects` (portfolio, categories, milestones, manpower) |
+
+Everything reuses `apps/core/progress.py` and
+`apps/projects/services.py::build_project_bundle` / `mean_indicative`, so
+analytics, dashboards and exports share one set of numbers. Endpoint detail:
+[Analytics](ANALYTICS.md).
 
 Cross-cutting:
 
@@ -113,18 +127,35 @@ app/page.tsx                    employee sign-in; public overview moved to /abou
 app/login/page.tsx              shared sign-in screen
 app/portal/…                    all management screens (AppShell layout)
 components/layout/AppShell.tsx  per-role sidebar nav (navForRole), review pill, account menu
+components/charts/…             chart kit: ChartPanel, InteractiveDonut, HorizontalBars,
+                                StackedBars, TrendChart, ReportingHeatmap, DeadlineTimeline,
+                                ChartLegend/Tooltip/Skeleton, palette.ts
 components/reports/…             ReportsModule (role tabs), WeeklyReport matrix
-components/shared/…             Panel, PageHeader, MetricStrip, Controls,
-                                Table, StatusBadge  (institutional design system)
+components/shared/…             Panel, PageHeader, MetricStrip, StatBox, Controls,
+                                Table, StatusBadge, DashboardFilters
 lib/api/client.ts               fetch wrapper: session, CSRF, ApiError, download
 lib/auth.tsx                    session context (login / switch / logout)
 lib/hooks.ts                    React Query hooks (options, divisions, dashboards)
 features/projects/…             project form (react-hook-form + zod)
 ```
 
-Design tokens live in `app/globals.css` (background `#F5F6F8`, nav
-`#142638`, primary `#245B89`, 0.375rem radii, 14px body) so screens read as
-one operational system rather than marketing pages.
+### Dashboard tab architecture
+
+| Screen | Tabs (URL) | Data |
+| --- | --- | --- |
+| `/portal/headquarters` | `?tab=overview` (default) · `reporting` · `projects` | `/analytics/overview/`, `/analytics/reporting/`, `/analytics/projects/` — each query enabled only while its tab is active, `keepPreviousData` across refetches |
+| `/portal/divisions/<id>` | default **Overview** · `?tab=analytics` | Overview = `/divisions/<id>/dashboard/` (+ `/analytics/reporting/` for the 30-day verified box); Analytics = all three analytics endpoints (trend range 7d/30d/90d is local state) |
+| `/portal/my-workspace` | — | `/dashboard/me/`, `/dashboard/pending-actions/`, SSE stat boxes + reporting-history month calendar from `/reports/daily/?mine=1` |
+
+Tabs, filters and chart-local toggles all persist through the query string
+(`?tab=`, `?range=`, `?division=…`) so views are shareable and survive
+refresh; chart drill-downs navigate to the matching filtered list.
+
+Design tokens live in `app/globals.css` (background `#f3f6fa`, nav
+`#10233b`, primary `#2563a6`, radii 4/6/8/10px, 14px body, one
+`--ease-out-quart` easing) so screens read as one operational system rather
+than marketing pages. Full token and component reference:
+[Design system](DESIGN_SYSTEM.md) and [UI components](UI_COMPONENTS.md).
 
 ## Testing
 
@@ -134,4 +165,5 @@ one operational system rather than marketing pages.
   workflow, weekly export.
 - `backend/tests/test_authorization.py`, `test_employee_security.py` — isolation, lifecycle and enforcement.
 - `backend/tests/test_three_tier_workflow.py` — submit/verify/return transitions, no approval stage, verified vs reported totals.
+- `backend/tests/test_analytics.py` — analytics scoping (401/403/404), donut precedence, coverage states, workflow buckets, portfolio/donut reconciliation.
 - Frontend checks: `npm run lint`, `npx tsc --noEmit`, `npm run build` and the walkthrough (steps A–H) in `DEMO_GUIDE.md`.

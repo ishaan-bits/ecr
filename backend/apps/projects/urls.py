@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from apps.projects import dashboard
+from apps.projects.analytics import views as analytics
 from apps.accounts import administration
 from apps.projects.views import ProjectActivityViewSet, ProjectViewSet, UnitOfMeasureViewSet
 
@@ -20,6 +21,9 @@ urlpatterns = [
     path("monitoring/deadlines/", dashboard.deadlines, name="monitoring-deadlines"),
     path("monitoring/manpower/", dashboard.manpower, name="monitoring-manpower"),
     path("monitoring/history/", dashboard.activity_history, name="monitoring-history"),
+    path("analytics/overview/", analytics.overview, name="analytics-overview"),
+    path("analytics/reporting/", analytics.reporting, name="analytics-reporting"),
+    path("analytics/projects/", analytics.portfolio, name="analytics-projects"),
     path('users/', administration.users, name='user-directory'),
     path('users/choices/', administration.choices),
     path('users/<int:pk>/', administration.employee_detail),

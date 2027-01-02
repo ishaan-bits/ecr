@@ -50,11 +50,24 @@ npm run dev
 
 | Area | Screens |
 | --- | --- |
-| Overview | Landing page, Headquarters dashboard, division list, division dashboard, organisational hierarchy |
+| Overview | Landing page, **interactive headquarters analytics dashboard (Overview / Reporting / Project analytics tabs)**, division list, division dashboard with an **Analytics tab**, SSE workspace with stat boxes and a reporting-history calendar, organisational hierarchy |
 | Projects | All projects (filter/sort/create), project detail with tabs (overview, activities, daily progress, weekly reports, history), add/edit activities |
 | Reporting | Daily progress list with role tabs, spreadsheet-style daily entry sheet (draft → submit → pending review → verify or return-for-correction, over-completion confirmation), weekly report matrix + Excel export, Excel workbook import (`/portal/reports/excel`: upload → auto-extract → review/correct → confirm as drafts or submit for review), Deputy CSTE review queue at `/portal/reports/review` |
 | Monitoring | Deadlines and delays, manpower trend (chart), activity history (audit trail) |
 | Administration | Employee accounts with **Account type = CSTE / Deputy CSTE / SSE**, scoped assignments, transfers, password resets, audit history, permission matrix and settings |
+
+### Analytics dashboards (summary)
+
+Three read-only endpoints (`/api/v1/analytics/overview|reporting|projects/`)
+feed the dashboards: KPI strip, mutually exclusive status donut, division
+progress bars, a verified-progress trend reconstructed from currently
+verified records, an attention list, a daily-reporting coverage heatmap,
+report workflow/waiting ages, per-division and per-SSE reporting tables,
+portfolio/category/milestone views and reported-manpower trends. Ranges are
+preset-driven (`7d`, `30d`, `fy` = 1 Apr–31 Mar) with custom `from`/`to`
+clamped to today, and every verified figure reuses the central progress
+engine. Full metric definitions: [`docs/ANALYTICS.md`](docs/ANALYTICS.md);
+component/token reference: [`docs/UI_COMPONENTS.md`](docs/UI_COMPONENTS.md).
 
 ### Progress methodology (summary)
 
@@ -81,20 +94,20 @@ Full detail: `docs/ARCHITECTURE.md` and `docs/ASSUMPTIONS.md`.
 
 ```
 backend/                 Django 5.1 + DRF project (SQLite)
-  apps/core/             health, options, progress calculation engine
+  apps/core/             health, options, progress calculation engine, seed + demo timestamp commands
   apps/organisation/     hierarchy, employees
   apps/accounts/         sessions, permissions, jurisdiction, employee management
   apps/contractors/      executing agencies
-  apps/projects/         projects, activities, dashboards, monitoring
+  apps/projects/         projects, activities, dashboards, analytics/, monitoring
   apps/reporting/        daily progress reports, weekly report + Excel export
-  tests/                 calculation, API, authorization and session tests
+  tests/                 calculation, API, authorization, analytics and session tests
 frontend/                Next.js 15 (App Router) + Tailwind v4 + shadcn/ui
   app/                   landing, login, portal screens
-  components/            layout shell + shared operational components
+  components/            layout shell, shared operational components, charts/
   lib/                   API client, auth, hooks, formatting
   features/              feature-level forms (project form)
 scripts/                 setup.sh, dev.sh
-docs/                    architecture, data model, API, three-tier workflow, role migration, assumptions, roadmap
+docs/                    architecture, data model, API, analytics, UI components, three-tier workflow, role migration, assumptions, roadmap
 DEMO_GUIDE.md            step-by-step demonstration script
 ```
 
@@ -121,6 +134,8 @@ DEMO_GUIDE.md            step-by-step demonstration script
 | `docs/ARCHITECTURE.md` | Stack, request flow, progress engine, permissions |
 | `docs/DATA_MODEL.md` | Entities, fields, relationships |
 | `docs/API.md` | Endpoint reference |
+| `docs/ANALYTICS.md` | Analytics endpoints: scope, ranges, every dashboard metric and visualization, drill-downs, limitations |
+| `docs/UI_COMPONENTS.md` | Design tokens, shared and chart components, filter behaviour, breakpoints, motion, accessibility |
 | `docs/EXCEL_IMPORT.md` | Excel workbook import: format, flow, permissions, validation |
 | `docs/DESIGN_SYSTEM.md` | Colour, typography, spacing, components, navigation, accessibility |
 | `docs/ASSUMPTIONS.md` | Design decisions, unavailable source workbook |
@@ -132,4 +147,9 @@ DEMO_GUIDE.md            step-by-step demonstration script
   committed**; the Excel import template was validated against a local copy
   and seeded data/report layouts remain demonstration approximations
   (see `docs/ASSUMPTIONS.md`).
+- The demo seed gives in-progress projects a **58-day reporting history**
+  (so the analytics trend and coverage heatmap have depth) and stamps
+  historical `submitted_at` at **18:00 on the reporting date**;
+  `python manage.py normalize_demo_timestamps --apply` repairs older rows
+  (dry run by default).
 - `DEMO_MODE` affects metadata only. Protected endpoints always require employee sessions and valid assignments.

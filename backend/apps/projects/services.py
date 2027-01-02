@@ -366,6 +366,21 @@ def _float(value) -> Optional[float]:
     return float(value) if value is not None else None
 
 
+def mean_indicative(values: Iterable[Optional[Decimal]]) -> Optional[float]:
+    """Unweighted mean of per-project indicative progress values.
+
+    ``None`` (no measurable activity) entries are skipped; the result keeps
+    the one-decimal precision used everywhere else. Shared by the dashboards
+    and the analytics endpoints so both always report the same figure.
+    """
+    present = [v for v in values if v is not None]
+    if not present:
+        return None
+    return float(
+        (sum(present) / Decimal(len(present))).quantize(Decimal("0.1"))
+    )
+
+
 def headquarters_dashboard(params: dict) -> dict:
     divisions = list(_scope_divisions())
     division_ids = params.get("division_ids") or None

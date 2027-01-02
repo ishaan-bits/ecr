@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet, History, Upload } from "lucide-react";
+import { FileSpreadsheet, History, Loader2, Upload, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api/client";
 import type { ExcelHistoryItem, ExcelPreview } from "@/lib/api/types";
@@ -77,8 +77,14 @@ export function UploadStep({ onUploaded }: { onUploaded: (batchId: number) => vo
 
   const rows = history?.results ?? [];
   const workspaceProject = session?.workspace?.project_code
-    ? `${session.workspace.project_code} · ${session.workspace.project_name ?? ""}`.trim()
+    ? `${session.workspace.project_code} — ${session.workspace.project_name ?? ""}`.trim()
     : null;
+
+  function clearFile() {
+    setFile(null);
+    setError(null);
+    if (inputRef.current) inputRef.current.value = "";
+  }
 
   return (
     <div className="space-y-4">
@@ -92,7 +98,7 @@ export function UploadStep({ onUploaded }: { onUploaded: (batchId: number) => vo
           <form onSubmit={submit} className="space-y-4">
             {workspaceProject ? (
               <p className="text-[12.5px] text-muted-foreground">
-                Project context: <span className="font-medium text-foreground">{workspaceProject}</span>
+                Project: <span className="font-medium text-foreground">{workspaceProject}</span>
               </p>
             ) : null}
 
@@ -102,12 +108,10 @@ export function UploadStep({ onUploaded }: { onUploaded: (batchId: number) => vo
             >
               <FileSpreadsheet className="size-7 text-primary" aria-hidden />
               <span className="text-[13px] font-medium text-foreground">
-                {file ? file.name : "Choose an .xlsx workbook"}
+                Choose an .xlsx workbook
               </span>
               <span className="text-[12px] text-muted-foreground">
-                {file
-                  ? `${(file.size / 1024).toFixed(0)} KB ready to upload`
-                  : "Up to 3 MB · first worksheet named DPR* is read"}
+                Up to 3 MB · first worksheet named DPR*
               </span>
               <input
                 ref={inputRef}
@@ -118,6 +122,23 @@ export function UploadStep({ onUploaded }: { onUploaded: (batchId: number) => vo
                 onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
               />
             </label>
+
+            {file ? (
+              <div className="flex items-center gap-3 rounded-md border border-border bg-secondary px-3 py-2">
+                <FileSpreadsheet className="size-4 shrink-0 text-primary" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-medium text-foreground" title={file.name}>
+                    {file.name}
+                  </div>
+                  <div className="num text-[11.5px] text-muted-foreground">
+                    {(file.size / 1024).toFixed(0)} KB ready to upload
+                  </div>
+                </div>
+                <Button type="button" variant="ghost" size="sm" onClick={clearFile}>
+                  <X className="size-3.5" /> Remove
+                </Button>
+              </div>
+            ) : null}
 
             {error ? (
               <p
@@ -130,23 +151,13 @@ export function UploadStep({ onUploaded }: { onUploaded: (batchId: number) => vo
 
             <div className="flex items-center gap-2">
               <Button type="submit" disabled={!file || busy}>
-                <Upload className="size-4" />
+                {busy ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Upload className="size-4" />
+                )}
                 {busy ? "Uploading…" : "Upload and preview"}
               </Button>
-              {file ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setFile(null);
-                    setError(null);
-                    if (inputRef.current) inputRef.current.value = "";
-                  }}
-                >
-                  Clear
-                </Button>
-              ) : null}
             </div>
           </form>
         </Panel>

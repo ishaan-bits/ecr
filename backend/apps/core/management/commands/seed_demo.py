@@ -11,7 +11,7 @@ and exits successfully.
 from __future__ import annotations
 
 import random
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.contrib.auth import get_user_model
@@ -521,15 +521,21 @@ class Command(BaseCommand):
     def seed_daily_reports(self, project, activities, today, status, project_index, actual_completion):
         if status == "planned":
             return
-        # Reporting window: the most recent 29 days ending on the project's
-        # last working day (today for active work, completion or hold date otherwise).
+        # Reporting window: the most recent days ending on the project's
+        # last working day (today for active work, completion or hold date
+        # otherwise). In-progress projects carry a 58-day history so the
+        # analytics trend/coverage views have meaningful depth; completed and
+        # on-hold projects keep their original 29-day window.
         if status == "completed" and actual_completion:
             first_offset = max(0, (today - actual_completion).days)
         elif status == "on_hold":
             first_offset = 15
         else:
             first_offset = 0
-        last_offset = first_offset + 28
+        if status == "in_progress":
+            last_offset = first_offset + 58
+        else:
+            last_offset = first_offset + 28
 
         skip_today = status != "in_progress" or project_index % 3 == 2
         pending_yesterday = project.project_code in PENDING_YESTERDAY
@@ -596,8 +602,11 @@ class Command(BaseCommand):
                 continue
 
             if report_status in ("submitted", "reviewed"):
+                # Newly created rows only: submissions are stamped at 18:00 on
+                # the reporting date (Asia/Kolkata) so the demo review-queue
+                # ages are deterministic instead of "seconds after seeding".
                 DailyProgressReport.objects.filter(pk=report.pk).update(
-                    submitted_at=timezone.now()
+                    submitted_at=timezone.make_aware(datetime.combine(day, time(18, 0)))
                 )
 
             for activity in activities:

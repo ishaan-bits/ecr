@@ -22,11 +22,11 @@ export function Field({
     <div className={cn("flex flex-col gap-1.5", className)}>
       <label
         htmlFor={htmlFor}
-        className="text-[13px] font-medium leading-5 text-[#495869]"
+        className="text-[13px] font-medium leading-5 text-[#53657a]"
       >
         {label}
         {required ? (
-          <span className="ml-0.5 text-[#b42318]" aria-hidden>
+          <span className="ml-0.5 text-[#c43d43]" aria-hidden>
             *
           </span>
         ) : null}
@@ -39,7 +39,7 @@ export function Field({
 
 const controlClass =
   "h-10 w-full rounded-md border border-border-strong bg-white px-3 text-[13.5px] text-foreground " +
-  "placeholder:text-[#8a97a4] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 " +
+  "placeholder:text-[#718096] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 " +
   "disabled:cursor-not-allowed disabled:bg-[#f4f6f8] disabled:text-muted-foreground";
 
 export function SelectControl({
@@ -100,7 +100,7 @@ export function SearchInput({
   return (
     <div className={cn("relative", className)}>
       <Search
-        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#68778a]"
+        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#718096]"
         aria-hidden
       />
       <input

@@ -121,6 +121,18 @@ unchanged):
 The CSTE therefore **monitors** verification workload and verified progress;
 it never performs the verification itself.
 
+**Where those figures surface (tab structure):**
+
+| Screen | Tabs | Contents |
+| --- | --- | --- |
+| `/portal/headquarters` (CSTE) | **Overview** · **Reporting** · **Project analytics** | Overview: KPI strip (incl. *Pending verification*), status donut, division progress, verified-progress trend, attention list. Reporting: coverage heatmap, workflow/waiting ages, division and SSE reporting tables. Project analytics: portfolio, categories, milestones, manpower |
+| `/portal/divisions/<id>` (Deputy CSTE) | **Overview** (default) · **Analytics** | Overview: stat boxes, *Reports awaiting review* queue, performance bars, status donut, project register. Analytics: waiting/verified/returned boxes, trend, coverage heatmap, milestones, SSE activity |
+| `/portal/my-workspace` (SSE) | — | stat boxes (Assigned projects, Drafts, Returned, Missing today) + reporting-history calendar |
+
+Every verified figure on these screens follows the
+[verified vs reported](#verified-vs-reported-progress) rules below; full
+metric definitions are in [Analytics](ANALYTICS.md).
+
 ## Permission boundaries
 
 Permission sets are declared once in `backend/apps/accounts/permissions.py`

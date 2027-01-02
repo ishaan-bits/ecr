@@ -14,7 +14,6 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { Field, SelectControl, TextInput, EmptyState } from "@/components/shared/Controls";
 import { StatusBadge } from "@/components/shared/StatusBadge";
-import { ProgressBar } from "@/components/shared/MetricStrip";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -237,16 +236,37 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
 
   const totals = React.useMemo(() => {
     let enteredCount = 0;
+    let progressCount = 0;
     let manpower = 0;
     let overCount = 0;
     for (const row of rows) {
       const math = rowMath(row);
       if (row.quantity.trim() !== "") enteredCount += 1;
+      if (math.entered > 0) progressCount += 1;
       manpower += row.manpower.trim() === "" ? 0 : Number(row.manpower) || 0;
       if (math.remaining < 0) overCount += 1;
     }
-    return { enteredCount, manpower, overCount, total: rows.length };
+    return { enteredCount, progressCount, manpower, overCount, total: rows.length };
   }, [rows]);
+
+  /* Warn before navigating away with unsaved, editable changes. */
+  React.useEffect(() => {
+    if (!dirty || !editable) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [dirty, editable]);
+
+  const focusQty = (index: number) => {
+    const input = document.querySelector<HTMLInputElement>(`[data-qty-row="${index}"]`);
+    if (input && !input.disabled) {
+      input.focus();
+      input.select();
+    }
+  };
 
   const saveMutation = useMutation({
     mutationFn: async (options: { allowOver: boolean; nextStatus?: "draft" | "submit" }) => {
@@ -497,20 +517,26 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
         </div>
       </Panel>
 
-      {/* Quiet live summary — one line instead of four boxes */}
-      <div className="mb-5 flex flex-wrap items-center gap-x-7 gap-y-1 text-[13px] text-muted-foreground">
+      {/* Quiet live summary — one line of figures instead of cards */}
+      <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
         <span>
-          <span className="font-medium num text-foreground">{totals.enteredCount}</span>
-          {" of "}
-          <span className="num">{totals.total}</span> activities entered
+          Updated <span className="font-medium num text-foreground">{totals.enteredCount}</span> of{" "}
+          <span className="num">{totals.total}</span>
         </span>
+        <span aria-hidden>·</span>
+        <span>
+          <span className="font-medium num text-foreground">{totals.progressCount}</span> with progress
+        </span>
+        <span aria-hidden>·</span>
+        <span className={totals.overCount > 0 ? "font-medium text-[#b42318]" : ""}>
+          <span className="num">{totals.overCount}</span> issues
+        </span>
+        <span aria-hidden>·</span>
         <span>
           <span className="font-medium num text-foreground">{formatNumber(totals.manpower)}</span>{" "}
-          manpower today
+          manpower total
         </span>
-        <span className={totals.overCount > 0 ? "font-medium text-[#b42318]" : ""}>
-          <span className="num">{totals.overCount}</span> over-completed
-        </span>
+        <span aria-hidden>·</span>
         <span>
           {dirty ? (
             <span className="font-medium text-[#996515]">Unsaved changes</span>
@@ -529,16 +555,19 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
         flush
       >
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1180px] border-collapse text-[13px]">
+          <table className="w-full min-w-[1280px] border-collapse text-[13px]">
             <thead>
               <tr className="border-b border-border bg-[#f8fafc] text-[12.5px] font-semibold text-[#495869]">
-                <th className="sticky left-0 z-10 bg-[#f8fafc] px-3 py-2.5 pl-4 text-left">
-                  Activity
+                <th className="sticky left-0 z-10 w-10 bg-[#f8fafc] px-2 py-2.5 text-center">
+                  Sl.
+                </th>
+                <th className="sticky left-10 z-10 bg-[#f8fafc] px-3 py-2.5 pl-4 text-left">
+                  Work activity
                 </th>
                 <th className="px-3 py-2.5 text-left">Unit</th>
                 <th className="px-3 py-2.5 text-right">Total scope</th>
-                <th className="px-3 py-2.5 text-right">Opening</th>
                 <th className="px-3 py-2.5 text-right">Previous</th>
+                <th className="px-3 py-2.5 text-right">Pending</th>
                 <th className="px-3 py-2.5 text-right">Today</th>
                 <th className="px-3 py-2.5 text-right">Manpower</th>
                 <th className="px-3 py-2.5 text-right">Cumulative</th>
@@ -550,7 +579,7 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={11}>
+                  <td colSpan={12}>
                     <EmptyState
                       title="No active activities for this project"
                       description="Add measurable activities on the project page before recording progress."
@@ -566,14 +595,17 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                   </td>
                 </tr>
               ) : (
-                rows.map((row) => {
+                rows.map((row, index) => {
                   const math = rowMath(row);
                   return (
                     <tr
                       key={row.activity_id}
                       className="group border-b border-[#eef1f4] last:border-0 transition-colors duration-150 hover:bg-[#f8fafc]"
                     >
-                      <td className="sticky left-0 z-10 border-r border-border bg-card px-3 py-2 pl-4 align-top group-hover:bg-[#f8fafc]">
+                      <td className="sticky left-0 z-10 w-10 border-r border-border bg-card px-2 py-2 text-center align-top text-[12.5px] num text-muted-foreground group-hover:bg-[#f8fafc]">
+                        {index + 1}
+                      </td>
+                      <td className="sticky left-10 z-10 border-r border-border bg-card px-3 py-2 pl-4 align-top group-hover:bg-[#f8fafc]">
                         <div className="font-medium text-foreground">{row.activity_name}</div>
                         <div className="num text-[11.5px] text-muted-foreground">
                           {row.activity_code}
@@ -582,17 +614,17 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                       </td>
                       <td className="px-3 py-2 align-top text-muted-foreground">{row.unit_symbol}</td>
                       <td className="px-3 py-2 text-right align-top num">{formatNumber(row.total_quantity)}</td>
-                      <td className="px-3 py-2 text-right align-top num text-muted-foreground">{formatNumber(row.opening_completed)}</td>
                       <td className="px-3 py-2 text-right align-top num text-muted-foreground">
                         {formatNumber(row.previously_completed)}
+                      </td>
+                      <td className="px-3 py-2 text-right align-top text-[12.5px] num">
                         {row.pending_quantity > 0 ? (
-                          <div
-                            className="num text-[11.5px] text-[#996515]"
-                            title="Submitted, awaiting verification"
-                          >
-                            +{row.pending_quantity} pending
-                          </div>
-                        ) : null}
+                          <span className="text-[#A66B12]" title="Submitted, awaiting verification">
+                            {formatNumber(row.pending_quantity)}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </td>
                       <td className="px-3 py-2 align-top">
                         <input
@@ -601,9 +633,48 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                           min="0"
                           inputMode="decimal"
                           aria-label={`Quantity entered for ${row.activity_name}`}
+                          data-qty-row={index}
                           value={row.quantity}
                           disabled={!editable || busy}
                           onChange={(event) => updateRow(row.activity_id, { quantity: event.target.value })}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              focusQty(index + 1);
+                            } else if (event.key === "ArrowUp") {
+                              event.preventDefault();
+                              focusQty(index - 1);
+                            } else if (event.key === "ArrowDown") {
+                              event.preventDefault();
+                              focusQty(index + 1);
+                            }
+                          }}
+                          onPaste={(event) => {
+                            if (!editable || busy) return;
+                            const raw = event.clipboardData.getData("text/plain");
+                            const lines = raw.split(/\r?\n/);
+                            while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+                            let values: string[];
+                            if (lines.length > 1) {
+                              values = lines;
+                            } else if (raw.includes("\t")) {
+                              values = (lines[0] ?? "").split("\t");
+                            } else {
+                              values = [];
+                            }
+                            const hasNewline = /[\r\n]/.test(raw);
+                            // A single plain value pastes normally into the focused cell.
+                            if (values.length <= 1 && !hasNewline) return;
+                            if (values.length === 0) return;
+                            event.preventDefault();
+                            values.forEach((value, offset) => {
+                              const target = rows[index + offset];
+                              if (!target) return;
+                              const trimmed = value.trim();
+                              if (trimmed === "" || Number.isNaN(Number(trimmed))) return;
+                              updateRow(target.activity_id, { quantity: trimmed });
+                            });
+                          }}
                           className="h-8 w-24 rounded-md border border-border-strong bg-[#f4f8fc] px-2 text-right text-[13px] num text-foreground transition-colors duration-150 focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:bg-[#f4f6f8] disabled:text-muted-foreground"
                         />
                       </td>
@@ -624,8 +695,14 @@ function EntrySheet({ projectId, date }: { projectId: string; date: string }) {
                       <td className={`px-3 py-2 text-right align-top num ${math.remaining < 0 ? "text-[#b42318]" : "text-muted-foreground"}`}>
                         {formatNumber(math.remaining)}
                       </td>
-                      <td className="w-32 px-3 py-2 align-top">
-                        <ProgressBar value={math.percent} showLabel overdue={math.remaining < 0} />
+                      <td className="px-3 py-2 text-right align-top">
+                        <span
+                          className={`text-[13px] num font-medium ${
+                            math.percent !== null && math.percent >= 100 ? "text-[#16805B]" : "text-foreground"
+                          }`}
+                        >
+                          {math.percent === null ? "—" : `${math.percent.toFixed(0)}%`}
+                        </span>
                       </td>
                       <td className="px-3 py-2 pr-4 align-top">
                         <input

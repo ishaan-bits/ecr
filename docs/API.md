@@ -86,6 +86,24 @@ All IDs below refer to employee profiles. The portal does not expose password ha
 | GET | `/monitoring/history/` | `project`, `entity_type`, `limit` (default 50) | audit permission required |
 | GET | `/contractors/` | — | agencies with project counts (paginated) |
 
+## Analytics — `/analytics/`
+
+Read-only dashboard payloads. **Scope:** 401 anonymous; zone callers
+(`dashboard.view_zone`) may omit `division` (all divisions), everyone else
+must pass `division` (403 when missing, 404 for a foreign/unknown division).
+Filters: `project` (int), `category`, `status`. **Range:** `range` preset +
+optional `from`/`to` (`YYYY-MM-DD`, both required together, `to` clamped to
+today) — overview/projects presets `today, yesterday, 7d, 30d, 90d, month,
+prev_month, quarter, fy, custom` (financial year 1 Apr–31 Mar), reporting
+presets `7d, 14d, 30d, custom`. Asia/Kolkata calendar-day boundaries.
+Formulas, statuses and every field: [Analytics](ANALYTICS.md).
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/analytics/overview/` | `{range, generated_at, kpis, status_donut, division_progress, trend, attention, filters}`. `kpis`: `total_projects`, `in_progress`, `completed`, `on_hold`, `planned`, `delayed` (target passed, as of today), `pending_verification` (all-time submitted), `verified_progress` (unweighted verified indicative mean, `null` when not measurable), `verified_dprs_in_range`. `status_donut`: mutually exclusive buckets (cancelled → completed → overdue → on_hold → in_progress → planned), each project once. `division_progress`: five divisions (HQ never a row) with `progress`, `measurable_projects`, `delayed_projects`, `total_projects`, `latest_report_date`. `trend`: labelled "Reconstructed from currently verified records", ≤ 90 daily points `{date, percent, verified_reports}`. `attention`: ≤ 8 `{severity, issue, date, link, …}` rows |
+| GET | `/analytics/reporting/` | `{range, generated_at, coverage, workflow, division_table, sse_performance}`. `coverage`: `dates` (never future) + per-division cells `{state: complete\|partial\|pending\|missing\|none, expected, submitted, verified, returned, missing}` + provisional `note`. `workflow`: `current_status` (draft/submitted/reviewed/returned, `approved` merged into `reviewed`), `waiting` (`pending_total`, `over_24h`, `over_48h`, `oldest_hours`, `oldest_at` — ages from `submitted_at`), `in_range` `{submitted, verified, returned}`. `division_table`: expected/submitted yesterday, pending, verified/returned in range. `sse_performance`: `[]` unless a division is in scope; per-SSE counts attributed by `submitted_by` (one report per project per date — no rankings) |
+| GET | `/analytics/projects/` | `{range, generated_at, portfolio_by_division, categories, milestones, manpower}`. `portfolio_by_division`: six mutually exclusive bucket counts per division (reconciles with the overview donut). `categories`: `total`, `active`, `completed`, `overdue`, `progress`. `milestones`: `overdue`, `next_30`, `missing_target` (10 rows each). `manpower`: daily `trend` + `by_division` from reported entries (`REPORTED_STATUSES`) with the "not unique workers" note |
+
 ## Daily progress — `/reports/daily/`
 
 Workflow: **draft → (submit) → Pending review → (verify) Verified** or

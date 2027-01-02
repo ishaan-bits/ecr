@@ -73,21 +73,40 @@ demonstration prototype.
 18. **Every create/update/transition writes an audit entry** (Activity
     History), with actor, action and a human-readable summary.
 
+## Analytics dashboards
+
+19. **The analytics trend is a reconstruction, not a snapshot.** The daily
+    line under `/analytics/overview/` replays the **currently verified**
+    record set backwards (opening balance + verified entries after each
+    activity's opening reference date), capped at the last 90 days of the
+    selected window. It is labelled *"Reconstructed from currently verified
+    records"* on the chart; pending, draft and returned reports never move
+    the line, and no historical record of a past dashboard reading is kept
+    (see `docs/ANALYTICS.md`).
+20. **The coverage "expected" rule is provisional.** A day's expected report
+    count in the reporting heatmap uses currently in-progress projects and
+    their start dates (projects not yet started, or already completed, are
+    `none`). The response always carries the explanatory note
+    (*"Provisional coverage: expected counts use currently in-progress
+    projects and their start dates."*); it is a demonstration rule, not a
+    departmental reporting mandate.
+
 ## Technical
 
-19. **SQLite** is sufficient for the prototype (single-file, zero setup).
+21. **SQLite** is sufficient for the prototype (single-file, zero setup).
     The data layer is standard Django ORM, so moving to PostgreSQL for a
     production deployment is a settings change plus migration.
-20. **Decimal arithmetic** is used throughout (`DecimalField`, decimal 14,3);
+22. **Decimal arithmetic** is used throughout (`DecimalField`, decimal 14,3);
     JSON returns numbers, not strings.
-21. **One calculation engine** (`apps/core/progress.py`) is used by
-    dashboards, screens, weekly reports and exports so figures can never
-    disagree; automated tests check its behaviour.
-22. **N+1 avoidance:** dashboard queries use batch helpers
+23. **One calculation engine** (`apps/core/progress.py`) is used by
+    dashboards, screens, weekly reports, exports and the analytics
+    endpoints so figures can never disagree; automated tests check its
+    behaviour.
+24. **N+1 avoidance:** dashboard queries use batch helpers
     (`activity_stats_batch`, `project_indicative_progress_batch`, …).
-23. **Excel export** is generated with OpenPyXL from the same weekly payload
+25. **Excel export** is generated with OpenPyXL from the same weekly payload
     the UI renders — no separate report code path.
-24. **Not in scope for the prototype:** real authentication provider/SSO,
+26. **Not in scope for the prototype:** real authentication provider/SSO,
     file attachments, e-signatures, notifications, offline/PWA data capture,
     multi-zonal tenancy, audit-grade
     retention. See `docs/ROADMAP.md`.

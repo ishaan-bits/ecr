@@ -55,23 +55,34 @@ in the Deputy's queue. A quantity beyond planned scope requires explicit
 confirmation.
 
 **B · CSTE sees the workload — `demo.cste`.** The headquarters dashboard opens
-on StatBoxes; **Pending verification** counts submitted reports awaiting a
-Deputy. Drill into **Divisions** — each row shows the division's Deputy CSTE,
-SSE count and pending reports — then open Sonpur for `pending_review`
-(oldest submission first), `returned_count`, per-project `assigned_sse` and
-verified-only recent reports. The CSTE can create employees (Account type =
-CSTE | Deputy CSTE | SSE) but has no verify/return action anywhere.
+on the **Overview** tab: a KPI strip (Total projects, In progress, Completed,
+Delayed, Verified progress, **Pending verification** — the count of submitted
+reports awaiting a Deputy). Open the three tabs — **Overview**, **Reporting**,
+**Project analytics** — change the **range filter** (e.g. Last 7 days →
+Financial year), then click a **donut segment** (it opens the matching project
+list), a **heatmap cell** (it opens that division's daily reports for that
+date), a division bar or a trend point. Drill into **Divisions** — each row
+shows the division's Deputy CSTE, SSE count and pending reports — then open
+Sonpur for `pending_review` (oldest submission first), `returned_count`,
+per-project `assigned_sse` and verified-only recent reports. The CSTE can
+create employees (Account type = CSTE | Deputy CSTE | SSE) but has no
+verify/return action anywhere. Metric definitions: [Analytics](docs/ANALYTICS.md).
 
 **C · Deputy returns with a remark — `demo.dycste.see`.** Open **Review
 reports** in the sidebar (the count pill shows the queue size) or
 `/portal/reports/review`. Open the SSE's submission, read the entries, choose
 **Return for correction** and type a mandatory remark (1–400 characters).
 Status becomes *Returned for correction* and the report drops out of verified
-totals.
+totals. On the division page, the **Overview** tab shows the returned count
+and the review queue; the **Analytics** tab shows the division's verified
+progress trend, reporting-coverage heatmap, waiting-age boxes and SSE
+reporting activity (fixed 30-day windows).
 
 **D · SSE corrects and resubmits — `demo.sse.see.01`.** *My reports* →
 **Returned** tab; open the report, correct the quantity, **Submit for review**
-again. It re-enters the Deputy's queue.
+again. It re-enters the Deputy's queue. *My dashboard* (the SSE workspace)
+shows the stat boxes plus a **Reporting history** calendar — each filed day
+is a status dot linking back to that day's entry sheet.
 
 **E · Deputy verifies — `demo.dycste.see`.** *Review reports* → open the
 resubmitted report → **Verify**. Status becomes *Verified*. Verification is
@@ -79,10 +90,12 @@ final: `approve` and `reopen` return HTTP 400 with *"This workflow has no
 approval stage; verified reports are final."* A reviewer cannot verify or
 return their own submission.
 
-**F · CSTE monitors — `demo.cste`.** Re-open the headquarters dashboard: the
-verified quantity now flows into cumulative progress and completion %, and
-`latest_report_date` advances. Nothing in the CSTE's screens can move a report
-further — monitoring only.
+**F · CSTE monitors — `demo.cste`.** Re-open the headquarters dashboard
+(**Overview** tab): the verified quantity now flows into cumulative progress
+and completion %, `latest_report_date` advances, and the **Reporting** tab's
+coverage heatmap moves that day's cell from *Missing*/*Partial* towards
+*Pending* and *Complete* as reports are filed and verified. Nothing in the
+CSTE's screens can move a report further — monitoring only.
 
 **G · Excel upload and submit — `demo.sse.see.01`.** *My reports* → **Upload
 Excel** (`/portal/reports/excel`). Upload the departmental `.xlsx` Daily/Weekly

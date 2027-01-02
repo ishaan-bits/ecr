@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 import { cn } from "cn";
 
 export interface MetricItem {
@@ -7,14 +8,16 @@ export interface MetricItem {
   hint?: React.ReactNode;
   tone?: "default" | "success" | "warning" | "critical" | "info";
   onClick?: () => void;
+  /** When set, the whole cell links there — counts double as navigation. */
+  href?: string;
 }
 
 const toneClasses: Record<NonNullable<MetricItem["tone"]>, string> = {
   default: "text-foreground",
-  success: "text-[#18794e]",
-  warning: "text-[#996515]",
-  critical: "text-[#b42318]",
-  info: "text-[#245f93]",
+  success: "text-[#16805b]",
+  warning: "text-[#a66b12]",
+  critical: "text-[#c43d43]",
+  info: "text-[#2563a6]",
 };
 
 /**
@@ -31,7 +34,7 @@ export function MetricStrip({
   return (
     <div
       className={cn(
-        "grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl bg-card sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6",
+        "grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-lg bg-card sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6",
         className,
       )}
     >
@@ -43,7 +46,7 @@ export function MetricStrip({
             </div>
             <div
               className={cn(
-                "mt-1 text-[28px] font-semibold leading-9 num tracking-[-0.015em]",
+                "mt-1 text-[30px] font-semibold leading-9 num tracking-[-0.015em]",
                 toneClasses[item.tone ?? "default"],
               )}
             >
@@ -56,13 +59,24 @@ export function MetricStrip({
             ) : null}
           </>
         );
+        if (item.href) {
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              className="block px-5 py-4 text-left transition-colors duration-150 hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {body}
+            </Link>
+          );
+        }
         if (item.onClick) {
           return (
             <button
               key={item.label}
               type="button"
               onClick={item.onClick}
-              className="px-5 py-4 text-left transition-colors duration-150 hover:bg-[#f8fafc]"
+              className="px-5 py-4 text-left transition-colors duration-150 hover:bg-secondary"
             >
               {body}
             </button>
@@ -112,28 +126,28 @@ export function ProgressBar({
             : "default");
   const barColor =
     barTone === "success"
-      ? "bg-[#18794e]"
+      ? "bg-[#16805b]"
       : barTone === "warning"
-        ? "bg-[#996515]"
+        ? "bg-[#a66b12]"
         : barTone === "critical"
-          ? "bg-[#b42318]"
+          ? "bg-[#c43d43]"
           : barTone === "muted"
-            ? "bg-[#c2cad3]"
-            : "bg-[#245f93]";
+            ? "bg-[#a3b3c6]"
+            : "bg-[#2563a6]";
   const labelColor =
     barTone === "success"
-      ? "text-[#18794e]"
+      ? "text-[#16805b]"
       : barTone === "warning"
-        ? "text-[#996515]"
+        ? "text-[#a66b12]"
         : barTone === "critical"
-          ? "text-[#b42318]"
+          ? "text-[#c43d43]"
           : barTone === "muted"
             ? "text-muted-foreground"
-            : "text-[#245f93]";
+            : "text-[#2563a6]";
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
       <div
-        className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e6ebf1]"
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e1e7ef]"
         role="progressbar"
         aria-valuenow={safe}
         aria-valuemin={0}

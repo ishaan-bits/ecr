@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
-import { KeyRound, RefreshCw, UserRound } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut, RefreshCw } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import type { SessionInfo } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
@@ -38,9 +38,34 @@ function humanise(code: string): string {
     .join(" › ");
 }
 
+function DefinitionItem({
+  label,
+  value,
+  mono = false,
+}: {
+  label: string;
+  value: React.ReactNode;
+  mono?: boolean;
+}) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[12.5px] leading-5 text-muted-foreground">{label}</dt>
+      <dd
+        className={
+          mono
+            ? "mt-0.5 truncate font-mono text-[13.5px] leading-5 text-foreground"
+            : "mt-0.5 text-[13.5px] leading-5 text-foreground"
+        }
+      >
+        {value ?? "—"}
+      </dd>
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const router = useRouter();
-  const { session, refresh, can } = useAuth();
+  const { session, refresh, logout, can } = useAuth();
   const user = session?.user;
   const assignments = session?.assignments ?? [];
   const activeId = session?.active_assignment_id ?? null;
@@ -74,6 +99,26 @@ export default function ProfilePage() {
   const activeAssignment = assignments.find((a) => a.id === activeId) ?? assignments[0];
   const canSwitch = assignments.filter((a) => a.is_active).length > 1;
 
+  const initials = (user.display_name || "?")
+    .trim()
+    .split(/\s+/)
+    .map((part) => part.replace(/[^A-Za-z0-9]/g, ""))
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+
+  const designation =
+    user.designation_name ?? (user.designation != null ? String(user.designation) : "—");
+  const unitLine = [
+    user.unit_name ? `${user.unit_name}${user.unit_code ? ` (${user.unit_code})` : ""}` : null,
+    user.division?.name ?? null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const permissions = session.permissions ?? [];
+
   return (
     <div>
       <PageHeader
@@ -85,125 +130,152 @@ export default function ProfilePage() {
           </>
         }
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/portal/profile/change-password")}
-          >
-            <KeyRound className="size-3.5" /> Change password
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/portal/profile/change-password")}
+            >
+              <KeyRound className="size-3.5" /> Change password
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => void logout()}>
+              <LogOut className="size-3.5" /> Sign out
+            </Button>
+          </>
         }
       />
 
       {switchError ? (
         <div
           role="alert"
-          className="mb-4 rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-3.5 py-2.5 text-[12.5px] text-[#b42318]"
+          className="mb-4 rounded-md border border-[#f4cdc9] bg-[#fdeff0] px-3.5 py-2.5 text-[12.5px] text-[#c43d43]"
         >
           {switchError}
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Account" description="Your registered employee record">
+      <Panel title="Account" description="Your registered employee record">
+        <div className="flex items-start gap-4">
+          <span
+            aria-hidden
+            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-[18px] font-semibold text-primary"
+          >
+            {initials}
+          </span>
+          <div className="min-w-0">
+            <p className="text-[17px] font-semibold leading-6 text-foreground">
+              {user.display_name}
+            </p>
+            <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
+              {designation}
+              {user.employee_code ? (
+                <>
+                  {" · "}
+                  <span className="font-mono">{user.employee_code}</span>
+                </>
+              ) : null}
+            </p>
+            {unitLine ? (
+              <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{unitLine}</p>
+            ) : null}
+          </div>
+        </div>
+
+        <dl className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+          <DefinitionItem
+            label="Username"
+            value={user.username || "—"}
+            mono
+          />
+          <DefinitionItem label="Email" value={user.email || "—"} mono />
+          <DefinitionItem
+            label="Account status"
+            value={
+              <StatusBadge
+                status={user.is_active ? "active" : "inactive"}
+                label={user.is_active ? "Active" : "Inactive"}
+              />
+            }
+          />
+          <DefinitionItem
+            label="Session expires"
+            value={
+              session.session_expires_at
+                ? new Date(session.session_expires_at).toLocaleString()
+                : "End of session"
+            }
+          />
+          <DefinitionItem label="Department" value="Signal & Telecommunication" />
+          <DefinitionItem label="Section" value={user.section_name ?? "—"} />
+          <DefinitionItem label="Admin manager" value={user.admin_manager_name ?? "—"} />
+          <DefinitionItem label="Functional manager" value={user.functional_manager_name ?? "—"} />
+          <DefinitionItem
+            label="Project responsibilities"
+            value={
+              user.project_assignments
+                ?.map((p) => `${p.project__project_code} · ${p.responsibility}`)
+                .join(", ") || "—"
+            }
+          />
+        </dl>
+      </Panel>
+
+      <Panel
+        className="mt-4"
+        title="Current assignment"
+        description={
+          canSwitch
+            ? "Switch between your active assignments below"
+            : "The role and scope driving your workspace right now"
+        }
+      >
+        {activeAssignment ? (
           <div>
             <Row
-              label="Name"
+              label="Role"
               value={
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <UserRound className="size-3.5 text-muted-foreground" />
-                  {user.display_name}
-                </span>
+                <StatusBadge
+                  status={activeAssignment.role_code}
+                  label={activeAssignment.role_label}
+                />
               }
             />
-            <Row label="Username" value={<span className="font-mono text-[12.5px]">{user.username ?? "—"}</span>} />
-            <Row label="Employee code" value={<span className="font-mono text-[12.5px]">{user.employee_code || "—"}</span>} />
-            <Row
-              label="Designation"
-              value={user.designation_name ?? (user.designation != null ? String(user.designation) : "—")}
-            />
+            <Row label="Scope" value={activeAssignment.scope_label} />
             <Row
               label="Unit"
               value={
-                user.unit_name
-                  ? `${user.unit_name}${user.unit_code ? ` (${user.unit_code})` : ""}`
+                activeAssignment.unit
+                  ? `${activeAssignment.unit.name} (${activeAssignment.unit.unit_type})`
                   : "—"
               }
             />
-            <Row label="Admin manager" value={user.admin_manager_name ?? "—"} />
-            <Row label="Department" value="Signal & Telecommunication" />
-            <Row label="Division" value={user.division?.name} />
-            <Row label="Section" value={user.section_name} />
-            <Row label="Account" value={user.is_active ? "Active" : "Inactive"} />
-            <Row label="Project responsibilities" value={user.project_assignments?.map(p => `${p.project__project_code} · ${p.responsibility}`).join(", ") || "—"} />
-            <Row label="Functional manager" value={user.functional_manager_name ?? "—"} />
             <Row
-              label="Session expires"
+              label="Project"
               value={
-                session.session_expires_at
-                  ? new Date(session.session_expires_at).toLocaleString()
-                  : "End of session"
+                activeAssignment.project
+                  ? `${activeAssignment.project.project_code} — ${activeAssignment.project.project_name}`
+                  : "—"
               }
             />
-          </div>
-        </Panel>
-
-        <Panel
-          title="Current assignment"
-          description={
-            canSwitch
-              ? "Switch between your active assignments below"
-              : "The role and scope driving your workspace right now"
-          }
-        >
-          {activeAssignment ? (
-            <div>
-              <Row
-                label="Role"
-                value={
-                  <StatusBadge
-                    status={activeAssignment.role_code}
-                    label={activeAssignment.role_label}
-                  />
-                }
-              />
-              <Row label="Scope" value={activeAssignment.scope_label} />
-              <Row
-                label="Unit"
-                value={
-                  activeAssignment.unit
-                    ? `${activeAssignment.unit.name} (${activeAssignment.unit.unit_type})`
-                    : "—"
-                }
-              />
-              <Row
-                label="Project"
-                value={
-                  activeAssignment.project
-                    ? `${activeAssignment.project.project_code} — ${activeAssignment.project.project_name}`
-                    : "—"
-                }
-              />
-              <Row
-                label="Period"
-                value={
-                  activeAssignment.start_date || activeAssignment.end_date
-                    ? `${activeAssignment.start_date ? formatDate(activeAssignment.start_date) : "—"} → ${
-                        activeAssignment.end_date ? formatDate(activeAssignment.end_date) : "Present"
-                      }`
-                    : "Ongoing"
-                }
-              />
-              <Row label="Workspace" value={session.workspace?.label ?? "—"} />
-            </div>
-          ) : (
-            <EmptyState
-              title="No active assignment"
-              description="Your account has no active role assignment yet. Contact an administrator."
+            <Row
+              label="Period"
+              value={
+                activeAssignment.start_date || activeAssignment.end_date
+                  ? `${activeAssignment.start_date ? formatDate(activeAssignment.start_date) : "—"} → ${
+                      activeAssignment.end_date ? formatDate(activeAssignment.end_date) : "Present"
+                    }`
+                  : "Ongoing"
+              }
             />
-          )}
-        </Panel>
-      </div>
+            <Row label="Workspace" value={session.workspace?.label ?? "—"} />
+          </div>
+        ) : (
+          <EmptyState
+            title="No active assignment"
+            description="Your account has no active role assignment yet. Contact an administrator."
+          />
+        )}
+      </Panel>
 
       {assignments.length > 0 ? (
         <Panel
@@ -270,32 +342,41 @@ export default function ProfilePage() {
         </Panel>
       ) : null}
 
-      <Panel
-        className="mt-4"
-        title="My permissions"
-        description={
-          can("permissions.manage")
-            ? "Effective permissions for your active assignment"
-            : "Effective permissions for your active assignment (contact an administrator to change them)"
-        }
-      >
-        <div className="flex flex-wrap gap-1.5">
-          {(session.permissions ?? []).map((code) => (
-            <span
-              key={code}
-              className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-0.5 text-[12px] text-[#495869]"
-              title={code}
-            >
-              {permissionLabels.get(code) ?? humanise(code)}
+      <details className="group mt-4 rounded-lg bg-card">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-[15px] font-semibold leading-6 text-foreground [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            Permissions
+            <span className="ml-1.5 text-[13px] font-normal text-muted-foreground">
+              {can("permissions.manage")
+                ? "Effective permissions for your active assignment"
+                : "Effective permissions for your active assignment (contact an administrator to change them)"}
             </span>
-          ))}
-          {(session.permissions ?? []).length === 0 ? (
-            <span className="text-[13px] text-muted-foreground">
+          </span>
+          <ChevronDown
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180"
+          />
+        </summary>
+        <div className="px-5 pb-5">
+          {permissions.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {permissions.map((code) => (
+                <span
+                  key={code}
+                  className="inline-flex items-center rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[12px] text-[#495869]"
+                  title={permissionLabels.get(code) ?? humanise(code)}
+                >
+                  {code}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[13px] text-muted-foreground">
               No permissions are active on your current assignment.
-            </span>
-          ) : null}
+            </p>
+          )}
         </div>
-      </Panel>
+      </details>
     </div>
   );
 }

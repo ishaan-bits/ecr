@@ -29,16 +29,19 @@ function OptionChips({ title, options }: { title: string; options: Option[] }) {
         {options.map((option) => (
           <span
             key={option.value}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2 py-0.5 text-[12px]"
+            className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-[12.5px] text-secondary-foreground"
           >
-            <span className="font-medium">{option.label}</span>
-            <span className="font-mono text-[11px] text-muted-foreground">{option.value}</span>
+            <span>{option.label}</span>
+            <span className="font-mono text-[11.5px] text-muted-foreground">{option.value}</span>
           </span>
         ))}
       </div>
     </div>
   );
 }
+
+/** Only the three active departmental role codes — legacy codes stay out. */
+const ACTIVE_ROLE_CODES = new Set(["cste", "deputy_cste", "sse"]);
 
 export default function AdminSettingsPage() {
   const { data: options, isLoading, isError, error, refetch } = useQuery({
@@ -78,11 +81,13 @@ export default function AdminSettingsPage() {
     );
   }
 
+  const roleOptions = options.roles.filter((role) => ACTIVE_ROLE_CODES.has(role.value));
+
   return (
     <div>
       <PageHeader
         title="Settings"
-        subtitle="Demonstration configuration: controlled vocabularies, units of measure and system status"
+        subtitle="Application configuration and reference data"
       />
 
       <MetricStrip
@@ -117,7 +122,7 @@ export default function AdminSettingsPage() {
             <OptionChips title="Activity statuses" options={options.activity_statuses} />
             <OptionChips title="Report statuses" options={options.report_statuses} />
             <OptionChips title="Organisation unit types" options={options.unit_types} />
-            <OptionChips title="Roles" options={options.roles} />
+            <OptionChips title="Roles" options={roleOptions} />
           </div>
         </Panel>
 
@@ -140,19 +145,19 @@ export default function AdminSettingsPage() {
             <dl className="space-y-2 text-[12.5px]">
               <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
                 <dt className="text-muted-foreground">Backend API</dt>
-                <dd className="font-mono text-[12px]">http://127.0.0.1:8000/api/v1</dd>
+                <dd className="font-mono text-[12.5px]">http://127.0.0.1:8000/api/v1</dd>
               </div>
               <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
                 <dt className="text-muted-foreground">Frontend</dt>
-                <dd className="font-mono text-[12px]">http://localhost:3000</dd>
+                <dd className="font-mono text-[12.5px]">http://localhost:3000</dd>
               </div>
               <div className="flex justify-between gap-3 border-b border-dashed border-border pb-1.5">
                 <dt className="text-muted-foreground">Database</dt>
-                <dd className="font-medium">SQLite (backend/db.sqlite3)</dd>
+                <dd className="font-mono text-[12.5px]">SQLite (backend/db.sqlite3)</dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">Weekly export</dt>
-                <dd className="font-medium">OpenPyExcel (.xlsx)</dd>
+                <dd className="font-mono text-[12.5px]">OpenPyExcel (.xlsx)</dd>
               </div>
             </dl>
             <p className="mt-3 border-t border-border pt-2.5 text-[11.5px] leading-4 text-muted-foreground">

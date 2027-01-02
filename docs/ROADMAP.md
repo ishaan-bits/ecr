@@ -25,6 +25,14 @@ Nothing here is committed work; it is the recommended sequence.
   `migrate_three_tier_roles`).
 - Seeded synthetic data (16 three-tier demo accounts), tests, documentation,
   demo guide.
+- **Interactive analytics dashboards** — `/analytics/overview|reporting|projects/`
+  behind the headquarters **Overview · Reporting · Project analytics** tabs
+  and the division **Analytics** tab: KPI strip, mutually exclusive status
+  donut, division progress bars, reconstructed verified-progress trend,
+  attention rules, reporting-coverage heatmap, workflow/waiting ages,
+  per-division and per-SSE tables, portfolio/categories/milestones/manpower,
+  URL-persisted range filters and per-tab CSV export. SSE workspace gains the
+  reporting-history calendar. See [Analytics](ANALYTICS.md).
 
 ## P1 — Hardening for pilot use (2–4 weeks)
 
@@ -52,8 +60,11 @@ Nothing here is committed work; it is the recommended sequence.
 - **Measurement books:** integrate standard measurement-book line items as
   sub-activities where the department requires them.
 - **Notifications channels:** email/SMS via existing railway gateways.
-- **Analytics:** month-over-month trends, category-wise portfolio views,
-  forecast-to-target-date using recent run-rate.
+- **Analytics follow-up:** month-over-month and year-over-year comparisons,
+  forecast-to-target-date from the recent run-rate, and stored period
+  snapshots so the trend stops being a reconstruction (portfolio,
+  category-wise and status views are delivered — see
+  [Analytics](ANALYTICS.md)).
 
 ## P3 — Scale and governance
 

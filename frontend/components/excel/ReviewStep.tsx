@@ -22,7 +22,7 @@ import type {
   Project,
 } from "@/lib/api/types";
 import type { Option } from "@/lib/api/types";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateShort, formatDateTime } from "@/lib/format";
 import { Panel } from "@/components/shared/Panel";
 import { EmptyState, Field, LoadingRows, SelectControl } from "@/components/shared/Controls";
 import { DataTable, TableShell, NumericCell } from "@/components/shared/Table";
@@ -386,10 +386,19 @@ export function ReviewStep({ batchId, onExit }: Props) {
         onPatch={patch}
       />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ManpowerPanel preview={preview} editable={Boolean(editable)} pending={pending} onPatch={patch} />
-        <AgencyPanel preview={preview} editable={Boolean(editable)} pending={pending} onPatch={patch} />
-      </div>
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 py-2 text-[13.5px] font-medium text-foreground hover:text-primary [&::-webkit-details-marker]:hidden">
+          <ChevronRight
+            className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+            aria-hidden
+          />
+          Manpower and agency details
+        </summary>
+        <div className="grid gap-4 pt-1 lg:grid-cols-2">
+          <ManpowerPanel preview={preview} editable={Boolean(editable)} pending={pending} onPatch={patch} />
+          <AgencyPanel preview={preview} editable={Boolean(editable)} pending={pending} onPatch={patch} />
+        </div>
+      </details>
     </div>
   );
 }
@@ -422,6 +431,13 @@ function ActionBar({
   const includedRows = preview.rows.filter((row) => row.include).length;
   const reviewCount = preview.rows.filter((row) => row.status !== "ok").length;
 
+  const selectedDates = preview.period.days.filter((day) => day.selected).map((day) => day.date);
+  const existingDates = new Set(preview.existing_reports.map((report) => report.date));
+  const reportsToCreate = selectedDates.filter((date) => !existingDates.has(date)).length;
+  const reportsKept =
+    selectedDates.filter((date) => existingDates.has(date)).length ||
+    preview.conflict_options.length;
+
   const metadata: { label: string; value: React.ReactNode }[] = [
     {
       label: "Workbook",
@@ -435,7 +451,7 @@ function ActionBar({
       ),
     },
     {
-      label: "Project",
+      label: "Matched project",
       value: preview.project ? (
         <span className="font-medium">
           {preview.project.project_code} · {preview.project.project_name}
@@ -453,11 +469,15 @@ function ActionBar({
       ),
     },
     {
-      label: "Rows detected",
+      label: "Activities detected",
       value: <span className="num font-medium">{preview.summary.activities}</span>,
     },
     {
-      label: "Items requiring review",
+      label: "Days identified",
+      value: <span className="num font-medium">{preview.summary.days_total}</span>,
+    },
+    {
+      label: "Rows requiring attention",
       value: (
         <span className={cn("num font-medium", reviewCount > 0 ? "text-critical" : "text-success")}>
           {reviewCount}
@@ -518,6 +538,26 @@ function ActionBar({
           <CheckCircle2 className="size-4" />
           {pending ? "Working…" : "Submit for review"}
         </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border px-4 py-2 text-[12px] text-muted-foreground">
+        <span>
+          Selected dates:{" "}
+          <span className="num font-medium text-foreground">{selectedDates.length} days</span>
+          {selectedDates.length > 0
+            ? ` (${selectedDates.map((date) => formatDateShort(date)).join(", ")})`
+            : ""}
+        </span>
+        <span>
+          Daily reports to create:{" "}
+          <span className="num font-medium text-foreground">{reportsToCreate}</span>
+        </span>
+        {reportsKept > 0 ? (
+          <span>
+            <span className="num font-medium text-foreground">{reportsKept}</span> existing reports
+            will be kept
+          </span>
+        ) : null}
       </div>
 
       <dl className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border px-4 py-2.5">
@@ -695,8 +735,8 @@ function IssuesPanel({
                 key={`${issue.code}-${issue.row_id ?? issue.source_row ?? index}`}
                 className={cn(
                   "flex gap-3 px-4 py-2.5",
-                  issue.severity === "error" && "bg-[#fef1f0]",
-                  issue.severity === "warning" && "bg-[#fff7e6]",
+                  issue.severity === "error" && "bg-[#FDEFF0]/60",
+                  issue.severity === "warning" && "bg-[#FFF6E5]/60",
                 )}
               >
                 <Icon className={cn("mt-0.5 size-4 shrink-0", meta.className)} aria-hidden />
@@ -909,7 +949,24 @@ function RowsPanel({
 
       <div className="overflow-x-auto">
         <TableShell className="border-0 rounded-none">
-          <DataTable headers={headers} minWidth={1760}>
+          <table className="w-full border-collapse text-[14px]" style={{ minWidth: 1760 }}>
+            <thead className="sticky top-0 z-20">
+              <tr className="border-b border-border">
+                {headers.map((header, index) => (
+                  <th
+                    key={index}
+                    scope="col"
+                    className={cn(
+                      "bg-secondary px-3 py-3 text-left text-[12.5px] font-medium text-muted-foreground first:pl-5 last:pr-5",
+                      index === 0 && "sticky left-0 z-10 border-r border-border",
+                    )}
+                  >
+                    {header}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
             {filtered.length === 0 ? (
               <tr>
                 <td colSpan={headers.length}>
@@ -937,7 +994,18 @@ function RowsPanel({
                     !row.include && "opacity-55",
                   )}
                 >
-                  <td className="px-2 py-1.5 text-center">
+                  <td
+                    className={cn(
+                      "sticky left-0 z-10 border-r border-border px-2 py-1.5 text-center",
+                      highlightRow === row.row_id
+                        ? "bg-[#e9eff6]"
+                        : row.status === "error"
+                          ? "bg-[#fff9f9]"
+                          : row.status === "warning"
+                            ? "bg-[#fffcf5]"
+                            : "bg-white hover:bg-[#f8fafc]",
+                    )}
+                  >
                     <input
                       type="checkbox"
                       checked={row.include}
@@ -953,7 +1021,7 @@ function RowsPanel({
                       {row.description ?? "—"}
                     </div>
                     <div className="text-[11px] text-muted-foreground">
-                      Row {row.source_row ?? "—"}
+                      {row.source_row != null ? `Excel row ${row.source_row}` : "Row —"}
                       {row.unit_hint ? ` · ${row.unit_hint}` : ""}
                       {row.tdc_date ? ` · TDC ${formatDate(row.tdc_date)}` : ""}
                       {row.tdc_text ? ` · ${row.tdc_text}` : ""}
@@ -1078,7 +1146,8 @@ function RowsPanel({
                 </tr>
               ))
             )}
-          </DataTable>
+            </tbody>
+          </table>
         </TableShell>
       </div>
       {rows.length === 0 ? (

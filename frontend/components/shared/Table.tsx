@@ -49,7 +49,7 @@ export function DataTable({
               key={index}
               scope="col"
               className={cn(
-                "px-3 text-left text-[12.5px] font-medium text-muted-foreground first:pl-5 last:pr-5",
+                "bg-secondary px-3 text-left text-[12.5px] font-medium text-muted-foreground first:pl-5 last:pr-5",
                 compact ? "py-2.5" : "py-3",
               )}
             >

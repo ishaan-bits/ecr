@@ -3,13 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
+import { ChevronDown, Eye, EyeOff } from "lucide-react";
+import { cn } from "cn";
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 
-// Demo password banner + account picker are opt-in: the value is inlined at
-// build time, so the UI only shows them when NEXT_PUBLIC_DEMO_PASSWORD is
+// Demo password banner + account disclosure are opt-in: the value is inlined
+// at build time, so the UI only shows them when NEXT_PUBLIC_DEMO_PASSWORD is
 // explicitly configured for that deployment (never by default).
 const demoPassword = process.env.NEXT_PUBLIC_DEMO_PASSWORD || undefined;
 // Every seeded demonstration account, grouped by the three portal roles.
@@ -86,6 +87,92 @@ function TrackIllustration() {
   );
 }
 
+/**
+ * Collapsible demonstration section rendered below the sign-in form.
+ * Closed by default so the sign-in screen stays clean; the grouped account
+ * grid appears only once the disclosure is opened.
+ */
+function DemoAccountsDisclosure({
+  busy,
+  selected,
+  onSelect,
+}: {
+  busy: boolean;
+  selected: string;
+  onSelect: (name: string) => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+
+  return (
+    <section
+      aria-label="Demonstration accounts"
+      className="rounded-lg border border-border bg-card"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        aria-controls="demo-accounts-panel"
+        className="flex w-full items-center justify-between gap-3 rounded-lg px-4 py-3 text-left transition-colors duration-150 hover:bg-secondary"
+      >
+        <span className="min-w-0">
+          <span className="block text-[13.5px] font-semibold leading-5">
+            Demonstration accounts
+          </span>
+          {!open ? (
+            <span className="mt-0.5 block text-[12.5px] leading-4 text-muted-foreground">
+              Show the 16 seeded demonstration accounts
+            </span>
+          ) : null}
+        </span>
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform duration-150",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+
+      {open ? (
+        <div id="demo-accounts-panel" className="border-t border-border p-4">
+          <p className="mb-3 text-[12.5px] text-muted-foreground">
+            Select an account to fill in both sign-in fields.
+          </p>
+          <div className="max-h-[320px] space-y-3 overflow-y-auto rounded-md border border-border p-3">
+            {demoAccountGroups.map(({ group, accounts }) => (
+              <div key={group}>
+                <div className="mb-1.5 text-[11px] font-medium text-[#495869]">
+                  {group}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {accounts.map(([name, role]) => (
+                    <button
+                      key={name}
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={selected === name}
+                      onClick={() => onSelect(name)}
+                      className="rounded-md border border-border bg-white px-2.5 py-1.5 text-left transition-colors duration-150 hover:border-border-strong hover:bg-[#f8fafc] focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-[#eff6fc]"
+                    >
+                      <code className="block truncate text-[11.5px] font-semibold">
+                        {name}
+                      </code>
+                      <span className="block truncate text-[11px] text-muted-foreground">
+                        {role}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 /** Institutional sign-in screen served at both `/` and `/login`. */
 export function LoginScreen() {
   const router = useRouter();
@@ -99,50 +186,6 @@ export function LoginScreen() {
 
   const usernameMissing = touched && !username.trim();
   const passwordMissing = touched && !password;
-
-  const accountPicker = demoPassword && (
-    <section
-      aria-label="Demo accounts"
-      className="rounded-lg border border-border bg-card p-4"
-    >
-      <h2 className="text-[13.5px] font-semibold">Demo accounts</h2>
-      <p className="mb-3 mt-1 text-[12.5px] text-muted-foreground">
-        Select an account to fill in both sign-in fields.
-      </p>
-      <div className="max-h-[44vh] space-y-3 overflow-y-auto pr-1 lg:max-h-[38vh]">
-        {demoAccountGroups.map(({ group, accounts }) => (
-          <div key={group}>
-            <div className="mb-1.5 text-[11px] font-medium text-[#495869]">
-              {group}
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {accounts.map(([name, role]) => (
-                <button
-                  key={name}
-                  type="button"
-                  disabled={busy}
-                  aria-pressed={username === name}
-                  onClick={() => {
-                    setUsername(name);
-                    setPassword(demoPassword);
-                    setError(null);
-                  }}
-                  className="rounded-md border border-border bg-white px-2.5 py-1.5 text-left transition-colors duration-150 hover:border-border-strong hover:bg-[#f8fafc] focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:bg-[#eff6fc]"
-                >
-                  <code className="block truncate text-[11.5px] font-semibold">
-                    {name}
-                  </code>
-                  <span className="block truncate text-[11px] text-muted-foreground">
-                    {role}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
 
   React.useEffect(() => {
     if (loading || !session?.authenticated) return;
@@ -224,16 +267,14 @@ export function LoginScreen() {
           </div>
         </div>
 
-        <div className="relative z-10 flex items-end justify-between gap-6">
-          {demoPassword ? (
-            <div className="max-w-md">{accountPicker}</div>
-          ) : (
+        {!demoPassword ? (
+          <div className="relative z-10 flex items-end justify-between gap-6">
             <p className="max-w-xs text-[12px] leading-5 text-[#aebdcb]">
               Authorised departmental access only. All activity is recorded
               against your identity.
             </p>
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Form panel */}
@@ -372,7 +413,19 @@ export function LoginScreen() {
             For account assistance, contact your system administrator.
           </p>
 
-          {accountPicker ? <div className="mt-6 lg:hidden">{accountPicker}</div> : null}
+          {demoPassword ? (
+            <div className="mt-6">
+              <DemoAccountsDisclosure
+                busy={busy}
+                selected={username}
+                onSelect={(name) => {
+                  setUsername(name);
+                  setPassword(demoPassword);
+                  setError(null);
+                }}
+              />
+            </div>
+          ) : null}
 
           <div className="mt-8 border-t border-border pt-4">
             <p className="text-[12px] leading-5 text-muted-foreground">

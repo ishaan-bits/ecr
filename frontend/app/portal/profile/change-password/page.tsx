@@ -2,13 +2,39 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, KeyRound, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, KeyRound, ShieldCheck } from "lucide-react";
 import { api, ApiError } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Panel } from "@/components/shared/Panel";
 import { Field, TextInput } from "@/components/shared/Controls";
 import { Button } from "@/components/ui/button";
+
+function PasswordToggle({
+  show,
+  onToggle,
+  label,
+}: {
+  show: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={show ? `Hide ${label}` : `Show ${label}`}
+      className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-[#68778a] transition-colors duration-150 hover:bg-muted hover:text-foreground"
+      tabIndex={-1}
+    >
+      {show ? (
+        <EyeOff className="size-4" strokeWidth={1.75} />
+      ) : (
+        <Eye className="size-4" strokeWidth={1.75} />
+      )}
+    </button>
+  );
+}
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -17,6 +43,8 @@ export default function ChangePasswordPage() {
   const [current, setCurrent] = React.useState("");
   const [next, setNext] = React.useState("");
   const [confirm, setConfirm] = React.useState("");
+  const [showNext, setShowNext] = React.useState(false);
+  const [showConfirm, setShowConfirm] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -61,7 +89,7 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-[440px]">
       <PageHeader
         title="Change password"
         subtitle={
@@ -72,7 +100,7 @@ export default function ChangePasswordPage() {
       />
 
       {mustChange ? (
-        <div className="mb-4 flex items-start gap-2 rounded-md border border-[#f0e0b8] bg-[#fff7e6] px-3.5 py-2.5 text-[12.5px] text-[#996515]">
+        <div className="mb-4 flex items-start gap-2 rounded-md border border-[#f0e0b8] bg-[#fff6e5] px-3.5 py-2.5 text-[12.5px] text-[#a66b12]">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
           <span>
             This is a temporary or reset password. Choose a new one to unlock the full portal.
@@ -82,7 +110,7 @@ export default function ChangePasswordPage() {
 
       <Panel>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Field label="Current password" htmlFor="current-password">
+          <Field label="Current password" htmlFor="current-password" required>
             <TextInput
               id="current-password"
               type="password"
@@ -96,53 +124,79 @@ export default function ChangePasswordPage() {
             label="New password"
             htmlFor="new-password"
             hint="Minimum 10 characters; avoid names, service numbers and common words."
+            required
           >
-            <TextInput
-              id="new-password"
-              type="password"
-              autoComplete="new-password"
-              value={next}
-              onChange={(event) => setNext(event.target.value)}
-              required
-            />
+            <div className="relative">
+              <TextInput
+                id="new-password"
+                type={showNext ? "text" : "password"}
+                autoComplete="new-password"
+                className="pr-10"
+                value={next}
+                onChange={(event) => setNext(event.target.value)}
+                required
+              />
+              <PasswordToggle
+                show={showNext}
+                onToggle={() => setShowNext((prev) => !prev)}
+                label="new password"
+              />
+            </div>
           </Field>
-          <Field label="Confirm new password" htmlFor="confirm-password">
-            <TextInput
-              id="confirm-password"
-              type="password"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
-              required
-            />
+          <Field label="Confirm new password" htmlFor="confirm-password" required>
+            <div className="relative">
+              <TextInput
+                id="confirm-password"
+                type={showConfirm ? "text" : "password"}
+                autoComplete="new-password"
+                className="pr-10"
+                value={confirm}
+                onChange={(event) => setConfirm(event.target.value)}
+                required
+              />
+              <PasswordToggle
+                show={showConfirm}
+                onToggle={() => setShowConfirm((prev) => !prev)}
+                label="new password"
+              />
+            </div>
           </Field>
 
           {error ? (
             <div
               role="alert"
-              className="rounded-md border border-[#f4cdc9] bg-[#fef1f0] px-3 py-2 text-[12.5px] text-[#b42318]"
+              className="rounded-md border border-[#f4cdc9] bg-[#fdeff0] px-3 py-2 text-[12.5px] text-[#c43d43]"
             >
               {error}
             </div>
           ) : null}
           {success ? (
-            <div className="rounded-md border border-[#c9e7d5] bg-[#edf8f1] px-3 py-2 text-[12.5px] text-[#18794e]">
+            <div className="rounded-md border border-[#c9e7d5] bg-[#eaf7f0] px-3 py-2 text-[12.5px] text-[#16805b]">
               Password updated. Redirecting to your dashboard…
             </div>
           ) : null}
 
-          <div className="flex items-center gap-2 pt-1">
-            <Button type="submit" disabled={saving || success}>
+          <div className="space-y-2 pt-1">
+            <Button type="submit" className="w-full" disabled={saving || success}>
               <KeyRound className="size-3.5" />
               {saving ? "Updating…" : "Update password"}
-              {!saving ? <ArrowRight className="size-3.5" /> : null}
             </Button>
             {!mustChange ? (
-              <Button type="button" variant="outline" onClick={() => router.back()}>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => router.back()}
+              >
                 Cancel
               </Button>
             ) : (
-              <Button type="button" variant="outline" onClick={() => void logout()}>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => void logout()}
+              >
                 Sign out instead
               </Button>
             )}

@@ -337,7 +337,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col bg-nav transition-[width] duration-150 lg:flex",
+          "fixed inset-y-0 left-0 z-30 hidden flex-col bg-nav transition-[width] duration-200 ease-[var(--ease-out-quart)] lg:flex",
           sidebarWidth,
         )}
       >
@@ -394,7 +394,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div
         className={cn(
-          "flex min-w-0 flex-1 flex-col transition-[padding] duration-150",
+          "flex min-w-0 flex-1 flex-col transition-[padding] duration-200 ease-[var(--ease-out-quart)]",
           hydrated ? mainOffset : "lg:pl-[236px]",
         )}
       >
@@ -424,7 +424,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="ml-auto flex items-center gap-2" />
         </header>
 
-        <main className="min-w-0 flex-1 px-6 py-6 lg:px-10 lg:py-8">{children}</main>
+        <main
+          key={pathname}
+          className="min-w-0 flex-1 animate-fade-in px-6 py-6 lg:px-10 lg:py-8"
+        >
+          {children}
+        </main>
       </div>
     </div>
   );
